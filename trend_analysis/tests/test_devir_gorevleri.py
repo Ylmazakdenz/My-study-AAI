@@ -187,3 +187,26 @@ def test_m1_real_sample_hirka_stays_flat_for_turkey(tmp_path):
     assert dec["palto"]["usable"] and dec["palto"]["query"] == "kaşe kaban"
     assert {d["decision_source"] for d in a["decisions"]} == {"google_trends"}
     assert {r["source"] for r in candidates(a["rows"])} == {"google_trends"}
+
+
+# --- Madde 7: mevsimsellik açıklamaları ölçümle sınırlı -------------------------------------------------------
+
+import re  # noqa: E402
+
+from trendpipe.prompts import MEANING, ONERI, SYSTEM_PROMPT, TREND_TR  # noqa: E402
+
+_CLAIM = re.compile(r"mevsimsel|her yıl|sezon üstü|sezon altı|mevsimin olağan", re.I)
+
+
+def test_m7_python_texts_make_no_seasonality_claim():
+    for table in (TREND_TR, MEANING, ONERI):
+        for label, text in table.items():
+            assert not _CLAIM.search(text), (label, text)
+
+
+def test_m7_prompt_forbids_claims_and_checker_rejects_them():
+    assert "Mevsimsellik iddiası kurma" in SYSTEM_PROMPT
+    bad = {**GOOD, "one_cikanlar": [{**GOOD["one_cikanlar"][0],
+                                     "neden_onemli": "Her yıl tekrar eden mevsimsel artış; sezon üstü."}]}
+    issues = " ".join(review(bad, ROWS, NAMES, W)["issues"])
+    assert "mevsimsellik kanıtı değildir" in issues

@@ -9,8 +9,9 @@ Yerel bilgisayarda (Mac, ev interneti) 20.11.2026'da `trendpipe all` ile çekild
 önceki 24.09–21.10.2026, yakın 22.10–18.11.2026, geçen yıl 23.10–19.11.2025. Google Trends'te 1 istek 429 aldı,
 bekleyip tekrar denenince başarılı oldu. Vikipedi değerleri projenin günlük toplam trafiğine oranlandı (milyonda pay).
 
-Öne çıkanlar (Google Trends, Türkiye): **Palto** %+72,1 (geçen yıla göre %+33,1) ve **Kazak** %+28,6 (%+15,7) sezon
-üstü artış; **Bot / Çizme** son dönemde sabit ama geçen yıldan %+65,3 yüksek; **Trençkot** %−40,4 mevsimsel düşüş.
+Öne çıkanlar (Google Trends, Türkiye): **Palto** %+72,1 (geçen yıla göre %+33,1) ve **Kazak** %+28,6 (%+15,7) artışta ve
+geçen yıldan yüksek; **Bot / Çizme** son dönemde sabit ama geçen yıldan %+65,3 yüksek; **Trençkot** %−40,4 düşüşte,
+geçen yılla benzer düzeyde.
 
 `interpretation.md`: `llama3.1:8b` yorumu (v0.3.3), tek denemede tutarlılık kontrolü ✅. Bu çalıştırmanın v0.3.0 ve
 v0.3.2 ile alınan önceki yorumlarında görülen sorunlar ve düzeltmeleri: [docs/kararlar.md](../../docs/kararlar.md)

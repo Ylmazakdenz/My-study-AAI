@@ -2,12 +2,12 @@
 
 SENG360 Agentic AI projesinin (otonom dijital prodüksiyon ve pazarlama ajansı) **Trend Analizi** katmanı. Takım
 reposunda `trend_analysis/` klasöründe durur; aşağıdaki tüm komutlar bu klasörün içinden çalıştırılır.
-Bir giyim markası için güncel trend verisini gerçek kaynaklardan çeker, değişimi Python ile hesaplar, mevsimsel
-artışı gerçek değişimden ayırır ve sonuçları yerel bir LLM'e (Ollama) yorumlatır.
+Bir giyim markası için güncel trend verisini gerçek kaynaklardan çeker, değişimi Python ile hesaplar, yakın
+dönemdeki değişimi geçen yılın aynı dönemiyle karşılaştırır ve sonuçları yerel bir LLM'e (Ollama) yorumlatır.
 
 ```
 config/config.yaml ─► Google Trends (TR) + Vikipedi ─► ham + düzenlenmiş kayıt
-   ─► dönemsel ve yıllık karşılaştırma (Python) ─► etiket: sezon üstü / mevsimsel artış …
+   ─► dönemsel ve yıllık karşılaştırma (Python) ─► etiket: artış, geçen yıldan yüksek / benzer düzey …
    ─► Ollama (JSON şeması) ─► tutarlılık denetimi + öz-düzeltme ─► rapor
 ```
 

@@ -115,7 +115,7 @@ def test_markdown_has_four_sections_and_python_evidence(monkeypatch):
     for h in ("## 1.", "## 2.", "## 3.", "## 4.", "## Ek:"):
         assert h in md
     assert "35,5 (23.09.2026–20.10.2026) → 58,8" in md and "%+50,0" in md        # sayılar Python'dan
-    assert "*sezon üstü artış*" in md and "✅" in md
+    assert "*artış, geçen yıldan yüksek*" in md and "✅" in md
 
 
 def test_multi_term_sentence_checked_per_clause():
@@ -184,10 +184,10 @@ def test_real_run5_answer_is_caught():
 
 def test_correct_run5_answer_passes():
     names = {"wikimedia_en": "İngilizce Vikipedi"}
-    data = {"ozet": "Hırka, kazak ve palto ilgisi son dört haftada arttı; bu artış mevsimsel.",
+    data = {"ozet": "Hırka, kazak ve palto ilgisi son dört haftada arttı.",
             "one_cikanlar": [
                 {"terim": "Hırka", "kaynak": "İngilizce Vikipedi",
-                 "dayanak": D, "neden_onemli": "Son dönemde arttı, geçen yılın aynı dönemiyle benzer düzeyde; mevsimsel artış."},
+                 "dayanak": D, "neden_onemli": "Son dönemde arttı, geçen yılın aynı dönemiyle benzer düzeyde."},
                 {"terim": "Kazak", "kaynak": "İngilizce Vikipedi",
                  "dayanak": D, "neden_onemli": "Son dönemde arttı ama geçen yılın aynı döneminden düşük."},
                 {"terim": "Kot pantolon", "kaynak": "İngilizce Vikipedi",

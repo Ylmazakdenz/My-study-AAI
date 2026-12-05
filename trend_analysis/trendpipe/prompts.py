@@ -53,8 +53,9 @@ KURALLAR:
    "urun_katkisi" boş liste olsun.
 2. "neden_onemli": adayın ANLAMI alanını kendi cümlenle yaz. ANLAMI'nda olmayan bir şey söyleme; özellikle geçen
    yılla ilgili ifadeyi ANLAMI'nda yazdığı gibi kullan (geçen yıldan yüksek / benzer / düşük).
-   Etiket ifadelerini yalnızca o etiketi taşıyan terim için kullan: "sezon üstü" yalnızca ETİKET'i sezon üstü
-   olan terim için; "mevsimsel" ve "her yıl görülen" yalnızca ETİKET'inde "mevsimsel" geçen terim için.
+   Mevsimsellik iddiası kurma: "mevsimsel artış/düşüş", "her yıl görülen", "sezon üstü/altı" gibi ifadeler
+   KULLANMA. Elimizde yalnızca bir önceki yılla karşılaştırma var; sadece ölçüleni söyle (yakın dönemde
+   arttı/azaldı; geçen yılın aynı dönemine göre yüksek/benzer/düşük).
    Yeni sayı yazma; sayı yazacaksan yalnızca aday satırındaki yüzdeleri aynen kullan.
 3. "dayanak" (destekleyen ölçüm ve dönem): kaynağı, karşılaştırılan dönemleri (tarihleriyle) ve yüzde değişimi
    yaz. Yalnızca aday satırındaki yüzdeleri ve yukarıda verilen dönem tarihlerini aynen kullan.
@@ -68,13 +69,16 @@ KURALLAR:
 """
 
 TREND_TR = {
-    Trend.ABOVE_SEASON_UP: "sezon üstü artış",
-    Trend.SEASONAL_UP: "mevsimsel artış (geçen yılla benzer düzey)",
-    Trend.SEASONAL_UP_WEAKER: "mevsimsel artış, geçen yıldan zayıf",
+    # Devir listesi madde 7: yalnızca ölçüleni söyler (yakın dönem yönü + geçen yılın aynı dönemine göre düzey).
+    # Tek bir önceki yılla karşılaştırma çok yıllı mevsimsellik kanıtı değildir; "mevsimsel", "sezon üstü" denmez.
+    # Etiket kimlikleri (Trend.*, ör. "mevsimsel_artis") geriye uyumluluk için aynı kaldı; anlamları yukarıdaki gibidir.
+    Trend.ABOVE_SEASON_UP: "artış, geçen yıldan yüksek",
+    Trend.SEASONAL_UP: "artış, geçen yılla benzer düzey",
+    Trend.SEASONAL_UP_WEAKER: "artış, geçen yıldan düşük",
     Trend.UP_YOY_UNKNOWN: "artış (geçen yılla karşılaştırılamadı)",
-    Trend.ABOVE_SEASON_DOWN: "sezon altı düşüş",
-    Trend.SEASONAL_DOWN: "mevsimsel düşüş (geçen yılla benzer düzey)",
-    Trend.SEASONAL_DOWN_STRONGER: "mevsimsel düşüş, geçen yıldan güçlü",
+    Trend.ABOVE_SEASON_DOWN: "düşüş, geçen yıldan düşük",
+    Trend.SEASONAL_DOWN: "düşüş, geçen yılla benzer düzey",
+    Trend.SEASONAL_DOWN_STRONGER: "düşüş, geçen yıldan yüksek",
     Trend.DOWN_YOY_UNKNOWN: "düşüş (geçen yılla karşılaştırılamadı)",
     Trend.YEARLY_UP: "geçen yıla göre yüksek (son dönemde sabit)",
     Trend.YEARLY_DOWN: "geçen yıla göre düşük (son dönemde sabit)",
@@ -215,19 +219,17 @@ def evidence_line(r: dict, names: dict) -> str:
 
 MEANING = {
     Trend.ABOVE_SEASON_UP: "yakın dönemde önceki döneme göre arttı VE geçen yılın aynı döneminden yüksek",
-    Trend.SEASONAL_UP: "yakın dönemde arttı; geçen yılın aynı dönemiyle benzer düzeyde (her yıl görülen mevsimsel "
-                       "artış)",
-    Trend.SEASONAL_UP_WEAKER: "yakın dönemde arttı ama geçen yılın aynı döneminden DÜŞÜK (mevsimsel artış, geçen "
-                              "yıldan zayıf)",
-    Trend.UP_YOY_UNKNOWN: "yakın dönemde arttı; geçen yılla karşılaştırılamadı (mevsimsel olup olmadığı bilinmiyor)",
+    Trend.SEASONAL_UP: "yakın dönemde arttı; geçen yılın aynı dönemiyle benzer düzeyde",
+    Trend.SEASONAL_UP_WEAKER: "yakın dönemde arttı ama geçen yılın aynı döneminden DÜŞÜK",
+    Trend.UP_YOY_UNKNOWN: "yakın dönemde arttı; geçen yılla karşılaştırılamadı",
     Trend.ABOVE_SEASON_DOWN: "yakın dönemde azaldı VE geçen yılın aynı döneminden düşük",
-    Trend.SEASONAL_DOWN: "yakın dönemde azaldı; geçen yılın aynı dönemiyle benzer düzeyde (her yıl görülen mevsimsel "
-                         "düşüş)",
+    Trend.SEASONAL_DOWN: "yakın dönemde azaldı; geçen yılın aynı dönemiyle benzer düzeyde",
     Trend.SEASONAL_DOWN_STRONGER: "yakın dönemde azaldı ama geçen yılın aynı döneminden yüksek",
     Trend.DOWN_YOY_UNKNOWN: "yakın dönemde azaldı; geçen yılla karşılaştırılamadı",
     Trend.YEARLY_UP: "yakın dönemde belirgin değişim yok; geçen yılın aynı döneminden yüksek",
     Trend.YEARLY_DOWN: "yakın dönemde belirgin değişim yok; geçen yılın aynı döneminden düşük",
 }
+
 UP_LABELS = {Trend.ABOVE_SEASON_UP, Trend.SEASONAL_UP, Trend.SEASONAL_UP_WEAKER, Trend.UP_YOY_UNKNOWN,
              Trend.YEARLY_UP}
 DOWN_LABELS = CANDIDATE_LABELS - UP_LABELS
@@ -235,15 +237,13 @@ DOWN_LABELS = CANDIDATE_LABELS - UP_LABELS
 # Ürün katkısı tonu (3. soru): etikete göre Python belirler; model kendi cümlesiyle yazar.
 ONERI = {
     Trend.ABOVE_SEASON_UP: "öne çıkarmayı destekleyebilir; ilgi geçen yılın aynı döneminin de üzerinde",
-    Trend.SEASONAL_UP: "sezon ürünü olarak öne çıkarmayı destekleyebilir; bu artış her yıl görülen mevsimsel bir "
-                       "artış",
-    Trend.SEASONAL_UP_WEAKER: "sezon ürünü olarak öne çıkarmayı destekleyebilir; ancak ilgi geçen yılın aynı "
-                              "döneminden düşük",
+    Trend.SEASONAL_UP: "öne çıkarmayı destekleyebilir; ilgi geçen yılın aynı dönemiyle benzer düzeyde",
+    Trend.SEASONAL_UP_WEAKER: "ihtiyatla öne çıkarmayı destekleyebilir; ancak ilgi geçen yılın aynı döneminden düşük",
     Trend.UP_YOY_UNKNOWN: "ihtiyatla öne çıkarmayı destekleyebilir; geçen yılla karşılaştırılamadığı için kalıcı "
                           "olup olmadığı bilinmiyor",
     Trend.YEARLY_UP: "ilgi izlenmeli; yakın dönemde belirgin artış yok ama ilgi geçen yılın aynı döneminden yüksek",
     Trend.ABOVE_SEASON_DOWN: "öne çıkarmak için erken; ilgi azalıyor ve geçen yılın aynı döneminden de düşük",
-    Trend.SEASONAL_DOWN: "öne çıkarmak için erken; ilgi her yıl görülen mevsimsel bir düşüşte",
+    Trend.SEASONAL_DOWN: "öne çıkarmak için erken; ilgi azalıyor, geçen yılın aynı dönemiyle benzer düzeyde",
     Trend.SEASONAL_DOWN_STRONGER: "öne çıkarmak için erken; ilgi azalıyor ama geçen yılın aynı döneminden yüksek",
     Trend.DOWN_YOY_UNKNOWN: "öne çıkarmak için erken; ilgi azalıyor",
     Trend.YEARLY_DOWN: "ilgi izlenmeli; yakın dönemde belirgin değişim yok ama ilgi geçen yılın aynı döneminden düşük",

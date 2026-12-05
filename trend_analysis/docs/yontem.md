@@ -74,24 +74,32 @@ Her iki karşılaştırmada bir değişimin "belirgin" sayılması için **iki k
   bu yüzden tek başına değil, yüzde eşiğiyle birlikte kullanılır. Haftalık yıllık seride (3-4 nokta) test
   uygulanmaz, yalnız yüzde eşiği geçerlidir.
 
+Bu eşikler **kullanılan filtrelerdir, güvenilirlik garantisi değildir**: %15 ve |t| ≥ 2 belirgin olmayan
+değişimleri elemek için seçilmiş pratik sınırlardır; bir değişimin gerçek ya da kalıcı olduğunu kanıtlamaz.
+
 Ayrıca:
 - ortalamalar düşük hacim eşiğinin altındaysa → "düşük hacim — güvenilir değil" (`analysis.low_volume`)
 
 ## 4. Etiket (`trend_label`)
 
-Giyimde ilgi mevsimle değişir (palto her Kasım artar). Dönemsel artış tek başına trend demek değildir; yıllık
-karşılaştırma bunu ayırır:
+Giyimde ilgi mevsimle değişir (palto Kasım'da artabilir). Dönemsel artış tek başına trend demek değildir; yıllık
+karşılaştırma, artışın geçen yılın aynı dönemine göre yüksek mi benzer mi olduğunu gösterir. **Yalnızca bir önceki
+yılla karşılaştırıldığı için bu, çok yıllı mevsimsellik kanıtı değildir**; etiketler ve raporlar yalnızca ölçüleni
+söyler, "mevsimsel" ya da "her yıl görülen" demez (devir listesi madde 7; denetim bu ifadeleri reddeder).
 
-| Dönemsel | Yıllık | Etiket | Anlamı |
+| Dönemsel | Yıllık | Etiket (görünen ad) | Kimlik (`trend_label`) |
 |---|---|---|---|
-| artış | artış | **sezon üstü artış** | Son dönemde arttı ve geçen yılın aynı döneminden de yüksek |
-| artış | değişim yok | mevsimsel artış | Mevsimin olağan artışı, geçen yılla benzer düzey |
-| artış | düşüş | mevsimsel artış, geçen yıldan zayıf | |
-| değişim yok | artış | geçen yıla göre yüksek | Son dönemde sabit ama yıllık bazda yüksek |
-| düşüş | düşüş | **sezon altı düşüş** | |
-| düşüş | değişim yok | mevsimsel düşüş | |
-| değişim yok | değişim yok | belirgin değişim yok | |
-| — | hesaplanamadı | artış/düşüş (geçen yılla karşılaştırılamadı) | |
+| artış | artış | **artış, geçen yıldan yüksek** | `sezon_ustu_artis` |
+| artış | değişim yok | artış, geçen yılla benzer düzey | `mevsimsel_artis` |
+| artış | düşüş | artış, geçen yıldan düşük | `mevsimsel_artis_gecen_yildan_zayif` |
+| değişim yok | artış | geçen yıla göre yüksek (son dönemde sabit) | `yillik_artis` |
+| düşüş | düşüş | **düşüş, geçen yıldan düşük** | `sezon_alti_dusus` |
+| düşüş | değişim yok | düşüş, geçen yılla benzer düzey | `mevsimsel_dusus` |
+| düşüş | artış | düşüş, geçen yıldan yüksek | `mevsimsel_dusus_gecen_yildan_guclu` |
+| değişim yok | değişim yok | belirgin değişim yok | `degisim_yok` |
+| — | hesaplanamadı | artış/düşüş (geçen yılla karşılaştırılamadı) | `artis_yillik_bilinmiyor`, `dusus_yillik_bilinmiyor` |
+
+Kimlikler, çıktıyı okuyan kodu bozmamak için eski adlarıyla kaldı; anlamları sağdaki görünen addır.
 
 Düşük hacim, hesaplanamadı ve veri yok durumları etiket olarak aynen geçer.
 

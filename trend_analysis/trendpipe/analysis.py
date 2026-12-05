@@ -3,8 +3,10 @@
 İki karşılaştırma yapılır:
 1. Dönemsel: yakın dönem (son 28 gün) ortalaması ↔ hemen önceki 28 gün (ana seri, günlük).
 2. Yıllık: yakın dönem ↔ geçen yılın aynı dönemi (52 hafta önce; uzun seri). Giyimde ilgi mevsimle değişir
-   (palto her Kasım artar); yıllık karşılaştırma mevsimsel artışı gerçek değişimden ayırır.
-İkisi birleştirilerek `trend_label` üretilir (ör. sezon üstü artış / mevsimsel artış).
+   (palto her Kasım artar); yıllık karşılaştırma, yakın dönemdeki artışın geçen yılın aynı dönemine göre yüksek mi
+   benzer mi olduğunu gösterir. Tek bir önceki yıla dayandığı için çok yıllı mevsimsellik kanıtı DEĞİLDİR.
+İkisi birleştirilerek `trend_label` üretilir. Etiket kimlikleri (ör. "mevsimsel_artis") geriye uyumluluk için eski
+adlarıyla kalır; anlamları ölçülene göredir (bkz. prompts.TREND_TR).
 
 Kurallar:
 - Hesapları Python yapar; model yalnızca bu sonuçları yorumlar.
@@ -61,7 +63,7 @@ class Trend:
     """Dönemsel + yıllık karşılaştırmanın birleşimi (yorum etiketi)."""
 
     ABOVE_SEASON_UP = "sezon_ustu_artis"          # yakın dönemde arttı VE geçen yılın aynı döneminden yüksek
-    SEASONAL_UP = "mevsimsel_artis"               # arttı ama geçen yılla benzer düzeyde -> mevsimin olağan artışı
+    SEASONAL_UP = "mevsimsel_artis"               # arttı; geçen yılın aynı dönemiyle benzer düzeyde
     SEASONAL_UP_WEAKER = "mevsimsel_artis_gecen_yildan_zayif"
     UP_YOY_UNKNOWN = "artis_yillik_bilinmiyor"
     ABOVE_SEASON_DOWN = "sezon_alti_dusus"        # düştü VE geçen yılın aynı döneminden düşük

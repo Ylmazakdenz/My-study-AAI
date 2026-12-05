@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import re
 
-from .analysis import Trend
 from .prompts import DOWN_LABELS, TREND_TR, candidates
 
 _PCT = re.compile(r"([-+−]?\d+(?:[.,]\d+)?)\s*%|%\s*([-+−]?\d+(?:[.,]\d+)?)")
@@ -197,17 +196,16 @@ def _norm(s: str) -> str:
     return re.sub(r"[^\wçğıöşü/ ]", "", _lower_tr(s)).strip()
 
 
-_SEASONAL = {Trend.SEASONAL_UP, Trend.SEASONAL_UP_WEAKER, Trend.SEASONAL_DOWN, Trend.SEASONAL_DOWN_STRONGER}
-# Etiket ifadesi -> bu ifadeyi taşıyabilecek etiketler. 20.11.2026 çalıştırmasında model 'geçen yıldan yüksek' olan
-# terime 'sezon üstü', 'geçen yıldan düşük' olana 'mevsimsel düşüş' dedi ve her öneriye 'mevsimsel artışlar her yıl
-# görülür' ekledi; yön denetimi bunları yakalamıyordu.
+# Mevsimsellik iddiaları. 20.11.2026'da model 'geçen yıldan yüksek' terime 'sezon üstü' dedi ve her öneriye
+# 'mevsimsel artışlar her yıl görülür' ekledi (K17). Devir listesi madde 7'den beri bu ifadeler hiçbir etikette kabul
+# edilmez: tek bir önceki yılla karşılaştırma, bir artışın her yıl olduğunu göstermez. (İkinci öğe: izin verilen
+# etiketler; boş = hiçbiri.)
 _LABEL_PHRASES = [
-    (re.compile(r"sezon\s+üstü"), {Trend.ABOVE_SEASON_UP}, "sezon üstü"),
-    (re.compile(r"sezon\s+altı"), {Trend.ABOVE_SEASON_DOWN}, "sezon altı"),
-    (re.compile(r"mevsimsel\s+(?:bir\s+)?artı[şs]"), {Trend.SEASONAL_UP, Trend.SEASONAL_UP_WEAKER}, "mevsimsel artış"),
-    (re.compile(r"mevsimsel\s+(?:bir\s+)?düşü[şs]"), {Trend.SEASONAL_DOWN, Trend.SEASONAL_DOWN_STRONGER},
-     "mevsimsel düşüş"),
-    (re.compile(r"her\s+yıl\s+görülen"), _SEASONAL, "her yıl görülen"),
+    (re.compile(r"sezon\s+(?:üstü|üzeri|altı)"), set(), "sezon üstü/altı"),
+    (re.compile(r"mevsimsel\s+(?:bir\s+)?artı[şs]"), set(), "mevsimsel artış"),
+    (re.compile(r"mevsimsel\s+(?:bir\s+)?düşü[şs]"), set(), "mevsimsel düşüş"),
+    (re.compile(r"her\s+yıl\s+(?:görülen|tekrar|olan|yaşanan|görülür)"), set(), "her yıl görülen"),
+    (re.compile(r"mevsimin\s+olağan"), set(), "mevsimin olağan"),
 ]
 _NEGATED = re.compile(r"^\W*(?:\w+\W+){0,2}değil")
 
@@ -234,7 +232,8 @@ def label_phrase_issues(text: str, term: str, allowed: set[str], rows: list[dict
     if not bad:
         return []
     lab = ", ".join(TREND_TR.get(x, x) for x in sorted(allowed)) or "aday değil"
-    return [f"'{term}' için {', '.join(repr(b) for b in bad)} ifadesi kullanılmış ama etiketi farklı ({lab})."]
+    return [f"'{term}' için {', '.join(repr(b) for b in bad)} ifadesi kullanılmış; tek yıllık karşılaştırma "
+            f"mevsimsellik kanıtı değildir, yalnızca ölçüleni yaz (etiket: {lab})."]
 
 
 def validate_structured(data, rows: list[dict], names: dict) -> list[str]:

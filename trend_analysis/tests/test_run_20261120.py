@@ -45,7 +45,7 @@ def test_candidates_come_only_from_primary_source():
 
 def test_real_answer_problems_are_caught():
     issues = _issues(_real_answer())
-    assert "'Bot / Çizme' için 'sezon üstü'" in issues
+    assert "'Bot / Çizme' için 'sezon üstü/altı'" in issues
     assert "'Kazak / İngilizce Vikipedi' aday listesinde yok" in issues and "Bu terimin adayı: Kazak / Google" in issues
     assert "'urun_katkisi' içinde 'Kazak' birden fazla kez" in issues
     assert "'Palto' için 'mevsimsel artış', 'her yıl görülen'" in issues            # sezon üstü terime eklenen cümle
@@ -54,16 +54,16 @@ def test_real_answer_problems_are_caught():
 
 def test_correct_answer_for_this_run_passes():
     data = {
-        "ozet": "Palto ve kazak ilgisi geçen yılın da üzerinde arttı; trençkot ilgisi mevsimsel olarak azaldı.",
+        "ozet": "Palto ve kazak ilgisi geçen yılın da üzerinde arttı; trençkot ilgisi azaldı.",
         "one_cikanlar": [
             {"terim": "Palto", "kaynak": "Google Trends", "dayanak": D,
-             "neden_onemli": "Yakın dönemde arttı ve geçen yılın aynı döneminden yüksek; sezon üstü artış."},
+             "neden_onemli": "Yakın dönemde arttı ve geçen yılın aynı döneminden yüksek."},
             {"terim": "Kazak", "kaynak": "Google Trends", "dayanak": D,
              "neden_onemli": "Yakın dönemde arttı ve geçen yılın aynı döneminden yüksek."},
             {"terim": "Bot / Çizme", "kaynak": "Google Trends", "dayanak": D,
              "neden_onemli": "Yakın dönemde belirgin değişim yok ama geçen yılın aynı döneminden yüksek."},
             {"terim": "Trençkot", "kaynak": "Google Trends", "dayanak": D,
-             "neden_onemli": "Yakın dönemde azaldı, geçen yılla benzer düzeyde; mevsimsel düşüş."}],
+             "neden_onemli": "Yakın dönemde azaldı, geçen yılla benzer düzeyde."}],
         "urun_katkisi": [
             {"terim": "Palto", "oneri": "Öne çıkarmayı destekleyebilir; ilgi geçen yılın da üzerinde."},
             {"terim": "Kazak", "oneri": "Öne çıkarmayı destekleyebilir."},
@@ -74,17 +74,19 @@ def test_correct_answer_for_this_run_passes():
     assert rev["ok"], rev["issues"]
 
 
-def test_label_phrase_allowed_for_named_other_source_and_negation():
+def test_seasonality_claims_rejected_but_negation_allowed():
+    """Madde 7: mevsimsellik iddiası hiçbir etikette ve hiçbir kaynak için kabul edilmez; olumsuzlama serbest."""
     data = json.loads(json.dumps({
         "ozet": "Palto ilgisi geçen yılın da üzerinde.",
         "one_cikanlar": [{"terim": "Palto", "kaynak": "Google Trends", "dayanak": D,
-                          "neden_onemli": "Arttı ve geçen yıldan yüksek; bu mevsimsel bir artış değil. İngilizce "
-                                          "Vikipedi'de ise mevsimsel artış görülüyor."}],
+                          "neden_onemli": "Arttı ve geçen yıldan yüksek; bu mevsimsel bir artış değil."}],
         "urun_katkisi": [{"terim": "Palto", "oneri": "Öne çıkarmayı destekleyebilir."}],
         "soyleyemediklerimiz": ["Veriler satın alma niyetini göstermez."]}))
     assert review(data, ROWS, NAMES, W)["ok"], _issues(data)
     data["one_cikanlar"][0]["neden_onemli"] = "Arttı; her yıl görülen mevsimsel artış."
     assert "'Palto' için 'mevsimsel artış', 'her yıl görülen'" in _issues(data)
+    data["one_cikanlar"][0]["neden_onemli"] = "Arttı; İngilizce Vikipedi'de ise mevsimsel artış görülüyor."
+    assert "'Palto' için 'mevsimsel artış'" in _issues(data)
 
 
 def test_units_and_raw_volume_are_explicit():
@@ -105,7 +107,8 @@ def test_prompt_lists_each_term_once_with_python_suggestion():
     assert cand.count("terim: Kazak ") == 1 and cand.count("ÖNERİ:") == 4
     assert "Hırka" not in cand and "Kot pantolon" not in cand                  # Türkiye'de yatay
     assert "YÖN: geçen yıldan yüksek" in cand                                   # Bot: son dönemde sabit
-    assert "Kazak | İngilizce Vikipedi | mevsimsel artış" in p.split("DİĞER SONUÇLAR")[1]
+    assert "Kazak | İngilizce Vikipedi | artış, geçen yılla benzer düzey" in p.split("DİĞER SONUÇLAR")[1]
+    assert "mevsimsel" not in p.split("SINIRLAR")[0].split("KURALLAR")[-1]
 
 
 def test_report_drops_duplicate_suggestions():
@@ -132,6 +135,13 @@ def test_second_real_answer_v032():
     assert "'Hırka / İngilizce Vikipedi' aday listesinde yok" in issues
     data["soyleyemediklerimiz"] = [x.strip() + "." for x in data["soyleyemediklerimiz"][0].split(". ") if x]
     data["one_cikanlar"] = [i for i in data["one_cikanlar"] if i["kaynak"] == "Google Trends"]
+    # Madde 7'den sonra: modelin etiketten kopyaladığı "Sezon üstü artış" gibi ifadeler de reddediliyor.
+    assert "'Palto' için 'sezon üstü/altı'" in issues
+    import re
+    for it in data["one_cikanlar"] + data["urun_katkisi"]:
+        for k in ("neden_onemli", "oneri"):
+            if k in it:
+                it[k] = re.sub(r"\.?\s*(Sezon üstü artış|Mevsimsel artış|Mevsimsel düşüş)\s*$", "", it[k])
     kept = {i["terim"] for i in data["one_cikanlar"]}
     data["urun_katkisi"] = [i for i in data["urun_katkisi"] if i["terim"] in kept]
     assert review(data, ROWS, NAMES, W)["ok"], _issues(data)

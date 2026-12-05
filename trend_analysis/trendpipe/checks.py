@@ -181,6 +181,84 @@ def check_claims(text: str, rows: list[dict]) -> list[str]:
     return list(dict.fromkeys(issues))
 
 
+_POP_WORDS = re.compile(r"dönemsel|önceki döneme|önceki dönem|son (?:dört|4) hafta|son 28 gün|yakın dönem", re.I)
+_DOWN_WORDS = re.compile(r"azal|düş|geril|kayb|eksi", re.I)
+_UP_WORDS = re.compile(r"art|yüksel|çık|kazan", re.I)
+_PCT_FIELDS = (("pop", "pct_change", "dönemsel"), ("yoy", "yoy_pct_change", "yıllık"))
+
+
+def _signed(m: re.Match, clause: str) -> tuple[float, bool]:
+    """Yüzdenin değeri ve işaretin açık olup olmadığı. İşaret yazılmamışsa yakındaki yön kelimesinden çıkarılır."""
+    raw = (m.group(1) or m.group(2)).replace(",", ".").replace("−", "-")
+    v = float(raw)
+    if raw[0] in "+-":
+        return v, True
+    after = clause[m.end():m.end() + 25]
+    if _DOWN_WORDS.search(after):
+        return -abs(v), True
+    if _UP_WORDS.search(after):
+        return abs(v), True
+    return abs(v), False
+
+
+def _metric_near(clause: str, pos: int) -> str | None:
+    """Yüzdeye en yakın ölçüm kelimesi: 'yıllık / geçen yıl' -> yoy, 'dönemsel / önceki döneme' -> pop."""
+    best, dist = None, 10**6
+    for kind, rx in (("yoy", _YOY_PHRASE), ("pop", _POP_WORDS)):
+        for m in rx.finditer(clause):
+            d = abs(m.start() - pos)
+            if d < dist:
+                best, dist = kind, d
+    return best
+
+
+def item_number_issues(text: str, row: dict, rows: list[dict], names: dict, tol: float = 0.6) -> list[str]:
+    """Devir listesi madde 2: öğedeki her yüzde, o öğenin kaydıyla (terim + kaynak), doğru ölçümle (dönemsel /
+    yıllık) ve doğru yönle eşleşmeli. Bir sayının tüm sonuçlar arasında bir yerde bulunması yeterli değildir."""
+    term = row["label"]
+    own = {k: row.get(f) for k, f, _ in _PCT_FIELDS}
+    coverage = [abs(row[k] * 100) for k in ("baseline_coverage", "recent_coverage") if row.get(k) is not None]
+    issues: list[str] = []
+    for clause in _CLAUSE.split(text or ""):
+        if not clause:
+            continue
+        for m in _PCT.finditer(clause):
+            try:
+                val, signed = _signed(m, clause)
+            except ValueError:
+                continue
+            if not signed and any(abs(abs(val) - c) <= tol for c in coverage):
+                continue  # veri kapsamı yüzdesi
+            kind = _metric_near(clause, m.start())
+            cands = [kind] if kind else ["pop", "yoy"]
+
+            def match(k, v=val, s=signed):
+                ref = own.get(k)
+                return ref is not None and abs((v if s else abs(v)) - (ref if s else abs(ref))) <= tol
+
+            if any(match(k) for k in cands):
+                continue
+            shown = f"%{abs(val):g}"
+            other_k = "yoy" if kind == "pop" else "pop" if kind == "yoy" else None
+            if other_k and match(other_k):
+                issues.append(f"'{term}' için dönemsel ve yıllık yüzdeler yer değiştirmiş: {shown} "
+                              f"{dict((k, t) for k, _, t in _PCT_FIELDS)[kind]} değil "
+                              f"{dict((k, t) for k, _, t in _PCT_FIELDS)[other_k]} değer.")
+                continue
+            if any(own.get(k) is not None and abs(abs(val) - abs(own[k])) <= tol for k in cands):
+                ref = next(own[k] for k in cands if own.get(k) is not None and abs(abs(val) - abs(own[k])) <= tol)
+                issues.append(f"'{term}' için {shown} değişiminin yönü yanlış: hesaplanan değer %{ref:+g}.")
+                continue
+            foreign = next((r for r in rows if r is not row and any(
+                r.get(f) is not None and abs(abs(val) - abs(r[f])) <= tol for _, f, _ in _PCT_FIELDS)), None)
+            if foreign:
+                issues.append(f"'{term}' için yazılan {shown} başka bir kayda ait "
+                              f"({foreign['label']} / {names.get(foreign['source'], foreign['source'])}).")
+            else:
+                issues.append(f"'{term}' için yazılan {shown} bu kaydın hesaplanan değerleriyle uyuşmuyor.")
+    return issues
+
+
 def check_output(text: str, rows: list[dict]) -> dict:
     nums = check_numbers(text, rows)
     claims = check_claims(text, rows)
@@ -249,6 +327,7 @@ def validate_structured(data, rows: list[dict], names: dict) -> list[str]:
     cands = candidates(rows, list(names))
     allowed = {(_norm(r["label"]), r["source"]) for r in cands}
     cand_label = {_norm(r["label"]): r["trend_label"] for r in cands}
+    cand_row = {_norm(r["label"]): r for r in cands}
     sources = sorted({r["source"] for r in rows})
     alias = {}
     for key, disp in names.items():
@@ -273,6 +352,8 @@ def validate_structured(data, rows: list[dict], names: dict) -> list[str]:
             chosen[term] = cand_label[term]
             issues += label_phrase_issues(f"{item['neden_onemli']}; {item['dayanak']}", item["terim"],
                                           {chosen[term]}, rows, sources)
+            row = cand_row[term]
+            issues += item_number_issues(f"{item['neden_onemli']}; {item['dayanak']}", row, rows, names)
     if not allowed and data["one_cikanlar"]:
         issues.append("Aday listesi boş olduğu halde öne çıkan terim yazılmış.")
     seen: set[str] = set()
@@ -294,12 +375,15 @@ def validate_structured(data, rows: list[dict], names: dict) -> list[str]:
             issues.append(f"'{item['terim']}' ilgisi düşüyor / geçen yıldan düşük olduğu halde 'öne çıkar' "
                           "önerilmiş.")
         issues += label_phrase_issues(item["oneri"], item["terim"], {chosen[term]}, rows, sources)
-    # Özet: terim adı geçen her cümle parçasında etiket ifadesi o terime uymalı.
+        issues += item_number_issues(item["oneri"], cand_row[term], rows, names)
+    # Özet: terim adı geçen her cümle parçasında etiket ifadesi o terime uymalı; tek terim geçiyorsa yüzdeler de o
+    # terimin kaydıyla eşleşmeli.
     for clause in _CLAUSE.split(data["ozet"]):
         low = _lower_tr(clause or "")
-        for label in sorted({r["label"] for r in rows}, key=len, reverse=True):
-            if _lower_tr(label) not in low:
-                continue
+        named = [lb for lb in sorted({r["label"] for r in rows}, key=len, reverse=True) if _lower_tr(lb) in low]
+        if len(named) == 1 and _norm(named[0]) in cand_row:
+            issues += item_number_issues(clause, cand_row[_norm(named[0])], rows, names)
+        for label in named:
             ok = {cand_label[_norm(label)]} if _norm(label) in cand_label else \
                 {r.get("trend_label") for r in rows if r["label"] == label}
             issues += label_phrase_issues(clause, label, ok, rows, sources)

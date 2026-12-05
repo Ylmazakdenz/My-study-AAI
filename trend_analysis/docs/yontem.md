@@ -119,6 +119,9 @@ Düşük hacim, hesaplanamadı ve veri yok durumları etiket olarak aynen geçer
    - etiket ifadeleri terimin etiketine uyuyor mu ("sezon üstü" yalnızca sezon üstü artışta; "mevsimsel artış/düşüş",
      "her yıl görülen" yalnızca mevsimsel etiketlerde; cümlede başka kaynak adı geçiyorsa o kaynağın etiketi de geçerli)
    - hesaplanan sonuçlarda olmayan yüzde ya da analiz dönemlerinde olmayan tarih var mı
+   - her yüzde, yazıldığı öğenin kaydıyla (terim + kaynak), doğru ölçümle (dönemsel / yıllık) ve doğru yönle
+     eşleşiyor mu; yer değiştirmiş, başka terime ait ya da işareti ters yüzdeler reddedilir (devir listesi
+     madde 2). Raporda sayı ve tarihler ayrıca Python'un kaydından "Python hesabı" satırı olarak yazılır.
    - hesaplanan yönle çelişen artış/düşüş iddiası var mı; "geçen yıl" ifadeleri ayrıca yıllık yönle karşılaştırılır
    - düşüş / geçen yıldan düşük etiketli terime "öne çıkar" önerisi var mı
    - verisi olan kaynak için "veri yok" ya da verisi olmayan kaynak kanıt olarak gösterilmiş mi

@@ -210,3 +210,50 @@ def test_m7_prompt_forbids_claims_and_checker_rejects_them():
                                      "neden_onemli": "Her yıl tekrar eden mevsimsel artış; sezon üstü."}]}
     issues = " ".join(review(bad, ROWS, NAMES, W)["issues"])
     assert "mevsimsellik kanıtı değildir" in issues
+
+
+# --- Madde 2: sayılar doğru kayıt, dönem ve yönle doğrulanır ------------------------------------------------
+
+def _with_dayanak(text, term="Palto", oneri="Öne çıkarmayı destekleyebilir.", neden=None):
+    item = {**GOOD["one_cikanlar"][0], "terim": term, "dayanak": text}
+    if neden:
+        item["neden_onemli"] = neden
+    return {**GOOD, "ozet": f"{term} için sonuç.", "one_cikanlar": [item],
+            "urun_katkisi": [{"terim": term, "oneri": oneri}]}
+
+
+def _iss(data):
+    return " | ".join(review(data, ROWS, NAMES, W)["issues"])
+
+
+def test_m2_correct_numbers_pass():
+    ok = _with_dayanak("Google Trends; yakın dönemde önceki döneme göre %72,1 arttı, yıllık %33,1 arttı.")
+    assert review(ok, ROWS, NAMES, W)["ok"], _iss(ok)
+
+
+def test_m2_swapped_percentages_rejected():
+    """Tamamlanma ölçütü: Palto için dönemsel %33,1 ve yıllık %72,1 yazılan yanıt reddediliyor (eskiden ok: true)."""
+    bad = _with_dayanak("Google Trends; dönemsel %33,1, yıllık %72,1.")
+    rev = review(bad, ROWS, NAMES, W)
+    assert not rev["ok"] and "yer değiştirmiş" in " ".join(rev["issues"])
+
+
+def test_m2_value_of_other_term_rejected():
+    bad = _with_dayanak("Google Trends; dönemsel %28,6 arttı.")           # Kazak'ın dönemsel değeri
+    assert "başka bir kayda ait (Kazak / Google Trends)" in _iss(bad)
+
+
+def test_m2_wrong_direction_rejected():
+    nd = "Yakın dönemde azaldı; geçen yılın aynı dönemiyle benzer düzeyde."
+    bad = _with_dayanak("Google Trends; dönemsel %-40,4.", term="Trençkot", oneri="Öne çıkarmak için erken.", neden=nd)
+    assert review(bad, ROWS, NAMES, W)["ok"], _iss(bad)                  # doğru: Trençkot -40,4
+    bad = _with_dayanak("Google Trends; dönemsel %40,4 arttı.", term="Trençkot", oneri="Öne çıkarmak için erken.",
+                        neden=nd)
+    assert "yönü yanlış" in _iss(bad)
+
+
+def test_m2_numbers_in_suggestion_and_summary_are_bound_too():
+    bad = _with_dayanak("Google Trends; dönemsel %72,1.", oneri="Yıllık %72,1 artış var, öne çıkarılabilir.")
+    assert "yer değiştirmiş" in _iss(bad)
+    bad = {**_with_dayanak("Google Trends; dönemsel %72,1."), "ozet": "Palto yıllık %72,1 arttı."}
+    assert "yer değiştirmiş" in _iss(bad)

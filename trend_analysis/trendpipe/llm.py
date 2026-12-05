@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import time
 
-from .checks import _norm, review
+from .checks import _norm, items, review
 from .logs import get_logger
 from .prompts import (
     RESPONSE_SCHEMA,
@@ -102,8 +102,9 @@ def interpret(rows: list[dict], context: dict, settings: dict, max_attempts: int
         total += out["elapsed_sec"]
         data = _parse(out["content"])
         rev = review(data, rows, names, context.get("window")) if data is not None else \
-            {"ok": False, "issues": ["Yanıt geçerli JSON değil."], "structural_issues": ["JSON değil"],
-             "unmatched_percentages": [], "note": "Yanıt geçerli JSON değil."}
+            {"ok": False, "status": "rejected", "schema_ok": False, "issues": ["Yanıt geçerli JSON değil."],
+             "structural_issues": ["JSON değil"], "unmatched_percentages": [],
+             "note": "Yanıt geçerli JSON değil; kabul edilmedi ve sonraki aşamaya aktarılmamalı."}
         attempts.append({"attempt": i + 1, "raw": out["content"], "data": data, "review": rev,
                          "elapsed_sec": out["elapsed_sec"]})
         log.info("yorum denemesi %d: %d sorun", i + 1, len(rev["issues"]))
@@ -118,7 +119,9 @@ def interpret(rows: list[dict], context: dict, settings: dict, max_attempts: int
     # En iyi deneme: önce geçerli JSON, sonra en az kural (şema/aday) ihlali, sonra en az metin sorunu
     best = min(attempts, key=lambda a: (a["data"] is None, len(a["review"].get("structural_issues", [])),
                                         len(a["review"]["issues"])))
+    # status: accepted yalnızca seçilen deneme tüm denetimlerden geçtiyse; aksi halde rejected (sonraki aşama okumaz).
     return {"data": best["data"], "review": best["review"], "chosen_attempt": best["attempt"],
+            "status": best["review"].get("status", "accepted" if best["review"]["ok"] else "rejected"),
             "attempts": attempts, "messages": messages, "elapsed_sec": round(total, 2)}
 
 
@@ -161,14 +164,18 @@ def render_markdown(result: dict, rows: list[dict], names: dict, meta: dict) -> 
         *[f"  - {i}" for i in rev["issues"]],
         "",
     ]
-    if data.get("ozet"):
+    if not rev.get("schema_ok", True):
+        lines += ["> **KABUL EDİLMEDİ:** Model yanıtı beklenen biçimde değil. Aşağıdaki model bölümleri boş ya da "
+                  "eksik olabilir; bu yorum sonraki aşamada kullanılmamalı. Python'un hesapladığı sonuçlar en "
+                  "alttaki tabloda.", ""]
+    if isinstance(data.get("ozet"), str) and data["ozet"].strip():
         lines += ["## Özet", "", data["ozet"].strip(), ""]
 
     lines += ["## 1. Öne çıkan terimler", ""]
     cands = candidates(rows, list(names))
     cand_keys = {(_norm(r["label"]), r["source"]) for r in cands}
     chosen = []
-    for it in data.get("one_cikanlar", []):
+    for it in items(data, "one_cikanlar"):
         if not isinstance(it, dict):
             continue
         src = alias.get(_norm(str(it.get("kaynak", ""))), it.get("kaynak"))
@@ -177,7 +184,7 @@ def render_markdown(result: dict, rows: list[dict], names: dict, meta: dict) -> 
             continue  # aday olmayan ya da tekrarlanan seçim rapora girmez (uyarılarda listelenir)
         chosen.append(r)
         lines.append(f"- **{it.get('terim')}** ({names.get(src, it.get('kaynak'))}) — "
-                     f"*{TREND_TR.get(r['trend_label'])}*: {it.get('neden_onemli')}")
+                     f"*{TREND_TR.get(r['trend_label'])}*: {it.get('neden_onemli') or '(model yazmadı)'}")
     chosen_terms = {_norm(r["label"]) for r in chosen}
     if not chosen:
         lines.append("- Güvenilir bir değişim gösteren terim yok." if not cands else
@@ -185,7 +192,7 @@ def render_markdown(result: dict, rows: list[dict], names: dict, meta: dict) -> 
 
     lines += ["", "## 2. Destekleyen ölçüm ve dönem", ""]
     model_dayanak = {}
-    for it in data.get("one_cikanlar", []):
+    for it in items(data, "one_cikanlar"):
         if isinstance(it, dict):
             src = alias.get(_norm(str(it.get("kaynak", ""))), it.get("kaynak"))
             model_dayanak[(_norm(str(it.get("terim", ""))), src)] = it.get("dayanak")
@@ -198,16 +205,16 @@ def render_markdown(result: dict, rows: list[dict], names: dict, meta: dict) -> 
 
     lines += ["", "## 3. Ürün seçimine olası katkı", ""]
     shown: set[str] = set()
-    for it in data.get("urun_katkisi", []):
+    for it in items(data, "urun_katkisi"):
         t = _norm(str(it.get("terim", ""))) if isinstance(it, dict) else ""
         if t in chosen_terms and t not in shown:  # terim başına tek öneri
             shown.add(t)
-            lines.append(f"- **{it.get('terim')}**: {it.get('oneri')}")
+            lines.append(f"- **{it.get('terim')}**: {it.get('oneri') or '(model yazmadı)'}")
     if not shown:
         lines.append("- (yok)")
 
     lines += ["", "## 4. Bu veriyle söyleyemediklerimiz", ""]
-    lines += [f"- {x}" for x in data.get("soyleyemediklerimiz", []) if isinstance(x, str)] or ["- (model yazmadı)"]
+    lines += [f"- {x}" for x in items(data, "soyleyemediklerimiz") if isinstance(x, str)] or ["- (model yazmadı)"]
     lines += ["", "**Sistem notları (Python):**", ""] + [f"- {x}" for x in limitations(rows, names)]
 
     lines += ["", "---", "", "## Ek: Python'un hesapladığı tüm sonuçlar (modelden bağımsız)", "",

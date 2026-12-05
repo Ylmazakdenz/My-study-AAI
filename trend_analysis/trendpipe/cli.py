@@ -142,7 +142,8 @@ def cmd_interpret(args, run_dir: Path | None = None, analyzed: bool = False) -> 
     names = {k: v["display"] for k, v in sources.items()}
     # host adresi kaydedilmez (özel ağ/tünel adresi olabilir).
     from .provenance import run_environment
-    write_json(run_dir / "interpretation.json", {**meta, "environment": run_environment(),
+    # status: accepted | rejected — sonraki aşama yalnızca accepted yorumu kullanır (devir listesi madde 3).
+    write_json(run_dir / "interpretation.json", {**meta, "status": out["status"], "environment": run_environment(),
                                                  "elapsed_sec": out["elapsed_sec"],
                                                  "review": out["review"], "chosen_attempt": out["chosen_attempt"],
                                                  "response": out["data"], "attempts": out["attempts"],

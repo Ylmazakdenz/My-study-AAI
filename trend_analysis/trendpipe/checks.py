@@ -242,7 +242,7 @@ def validate_structured(data, rows: list[dict], names: dict) -> list[str]:
     if not isinstance(data, dict):
         return ["Yanıt bir JSON nesnesi değil."]
     issues: list[str] = []
-    for key, typ in (("ozet", str), ("one_cikanlar", list), ("urun_katkisi", list), ("soyleyemediklerimiz", list)):
+    for key, typ in _SCHEMA_KEYS:
         if not isinstance(data.get(key), typ):
             issues.append(f"'{key}' alanı eksik ya da türü yanlış.")
     if issues:
@@ -312,18 +312,34 @@ def validate_structured(data, rows: list[dict], names: dict) -> list[str]:
     return issues
 
 
-def structured_as_text(data: dict) -> str:
-    """Serbest metin denetimi için yanıtı başlıklı metne çevirir (1-3 gövde, 4 sınırlar)."""
-    lines = ["## 1. Öne çıkanlar", f"- {data.get('ozet', '')}"]
-    lines += [f"- {i.get('terim')} ({i.get('kaynak')}): {i.get('neden_onemli')}"
-              for i in data.get("one_cikanlar", []) if isinstance(i, dict)]
+def items(data, key: str) -> list:
+    """Yanıttaki bir liste alanını güvenle okur: alan yoksa, null ya da liste değilse boş liste.
+
+    Modelin bozuk yanıtı (ör. "one_cikanlar": null) denetimi ya da raporu TypeError ile düşürmesin diye bütün okumalar
+    bundan geçer. Bozukluğun kendisi validate_structured'da şema sorunu olarak raporlanır.
+    """
+    v = data.get(key) if isinstance(data, dict) else None
+    return v if isinstance(v, list) else []
+
+
+def _s(v) -> str:
+    return v if isinstance(v, str) else ""
+
+
+def structured_as_text(data) -> str:
+    """Serbest metin denetimi için yanıtı başlıklı metne çevirir (1-3 gövde, 4 sınırlar). Bozuk girdide çökmez."""
+    ozet = _s(data.get("ozet")) if isinstance(data, dict) else ""
+    picks = [i for i in items(data, "one_cikanlar") if isinstance(i, dict)]
+    lines = ["## 1. Öne çıkanlar", f"- {ozet}"]
+    lines += [f"- {_s(i.get('terim'))} ({_s(i.get('kaynak'))}): {_s(i.get('neden_onemli'))}" for i in picks]
     lines += ["## 2. Destekleyen ölçüm ve dönem"]
-    lines += [f"- {i.get('terim')} ({i.get('kaynak')}): {i.get('dayanak')}"
-              for i in data.get("one_cikanlar", []) if isinstance(i, dict) and i.get("dayanak")]
+    lines += [f"- {_s(i.get('terim'))} ({_s(i.get('kaynak'))}): {_s(i.get('dayanak'))}" for i in picks
+              if _s(i.get("dayanak"))]
     lines += ["## 3. Ürün katkısı"]
-    lines += [f"- {i.get('terim')}: {i.get('oneri')}" for i in data.get("urun_katkisi", []) if isinstance(i, dict)]
+    lines += [f"- {_s(i.get('terim'))}: {_s(i.get('oneri'))}" for i in items(data, "urun_katkisi")
+              if isinstance(i, dict)]
     lines += ["## 4. Söyleyemediklerimiz"]
-    lines += [f"- {x}" for x in data.get("soyleyemediklerimiz", []) if isinstance(x, str)]
+    lines += [f"- {x}" for x in items(data, "soyleyemediklerimiz") if isinstance(x, str)]
     return "\n".join(lines)
 
 
@@ -343,18 +359,38 @@ def check_dates(text: str, window: dict | None) -> list[str]:
     return [f"Analiz dönemlerinde olmayan tarih(ler): {', '.join(sorted(set(bad)))}"] if bad else []
 
 
+_SCHEMA_KEYS = (("ozet", str), ("one_cikanlar", list), ("urun_katkisi", list), ("soyleyemediklerimiz", list))
+
+
+def schema_valid(data) -> bool:
+    """Üst düzey alanlar var ve türleri doğru mu (metin denetimine geçmenin ön koşulu)."""
+    return isinstance(data, dict) and all(isinstance(data.get(k), t) for k, t in _SCHEMA_KEYS)
+
+
 def review(data, rows: list[dict], names: dict, window: dict | None = None) -> dict:
-    """Tam denetim: şema/aday kuralları + metin denetimi (+ verilirse tarih denetimi)."""
+    """Tam denetim: şema/aday kuralları + metin denetimi (+ verilirse tarih denetimi).
+
+    Şema geçersizse (alan eksik, null ya da türü yanlış) metin denetimi yapılmaz: bozuk veri metne çevrilip
+    "denetlenmiş" gibi gösterilmez. Sonuç `status` alanında: accepted (tüm denetimler geçti) ya da rejected.
+    """
     structural = validate_structured(data, rows, names)
-    text_check = check_output(structured_as_text(data), rows) if isinstance(data, dict) else \
-        {"percentages_found": [], "unmatched_percentages": [], "claim_issues": []}
-    issues = structural + text_check.get("claim_issues", [])
-    if isinstance(data, dict):
-        issues += check_dates(structured_as_text(data), window)
+    schema_ok = schema_valid(data)
+    if schema_ok:
+        text = structured_as_text(data)
+        text_check = check_output(text, rows)
+        issues = structural + text_check.get("claim_issues", []) + check_dates(text, window)
+    else:
+        text_check = {"unmatched_percentages": []}
+        issues = list(structural)
     if text_check.get("unmatched_percentages"):
         issues.append("Hesaplanan sonuçlarda olmayan yüzdeler: "
                       + ", ".join(f"%{v:g}" for v in text_check["unmatched_percentages"]))
-    return {"ok": not issues, "issues": issues, "structural_issues": structural,
-            "unmatched_percentages": text_check.get("unmatched_percentages", []),
-            "note": "Yanıt hesaplanan sonuçlarla tutarlı." if not issues else
-                    "Yanıtta hesaplanan sonuçlarla uyuşmayan ifadeler var; aşağıdaki uyarılara bakın."}
+    if not schema_ok:
+        note = "Yanıt beklenen biçimde değil (şema hatası); kabul edilmedi ve sonraki aşamaya aktarılmamalı."
+    elif issues:
+        note = "Yanıtta hesaplanan sonuçlarla uyuşmayan ifadeler var; aşağıdaki uyarılara bakın."
+    else:
+        note = "Yanıt hesaplanan sonuçlarla tutarlı."
+    return {"ok": not issues, "status": "accepted" if not issues else "rejected", "schema_ok": schema_ok,
+            "issues": issues, "structural_issues": structural,
+            "unmatched_percentages": text_check.get("unmatched_percentages", []), "note": note}

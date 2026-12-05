@@ -86,14 +86,31 @@ def write_timeseries(run_dir: Path, results: list[FetchResult], terms_by_id: dic
     return path
 
 
+class RunIntegrityError(FileNotFoundError):
+    """Çalıştırma klasöründe zorunlu bir dosya eksik ya da bozuk (kaynakta veri yokluğundan farklıdır)."""
+
+
+_TS_REQUIRED = {"source", "term_id", "date", "value"}
+
+
 def read_timeseries(run_dir: Path) -> dict[tuple[str, str, str], list[Point]]:
-    """(kaynak, terim_id, seri) -> noktalar. Eski kayıtlarda 'series' sütunu yoksa 'main' kabul edilir."""
-    out: dict[tuple[str, str], list[Point]] = {}
+    """(kaynak, terim_id, seri) -> noktalar. Eski kayıtlarda 'series' sütunu yoksa 'main' kabul edilir.
+
+    `fetch` bu dosyayı her zaman yazar (hiç veri gelmese bile yalnız başlık satırıyla). Dosyanın olmaması bu yüzden
+    "kaynakta veri yok" değil, eksik teslim ya da bozuk kayıttır: RunIntegrityError verilir. Kaynakların gerçekten veri
+    vermemesi manifest.json'daki çekme durumlarından okunur.
+    """
+    out: dict[tuple[str, str, str], list[Point]] = {}
     path = run_dir / "processed" / "timeseries.csv"
     if not path.exists():
-        return out
+        raise RunIntegrityError(f"Zorunlu dosya eksik: {path}. Çalıştırma klasörü eksik kopyalanmış ya da bozulmuş; "
+                                "kaynakta veri yokluğu olarak analiz edilmedi.")
     with path.open(encoding="utf-8") as f:
-        for row in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        missing = _TS_REQUIRED - set(reader.fieldnames or [])
+        if missing:
+            raise RunIntegrityError(f"{path} bozuk: eksik sütunlar {sorted(missing)}.")
+        for row in reader:
             key = (row["source"], row["term_id"], row.get("series") or "main")
             out.setdefault(key, []).append(
                 Point(date.fromisoformat(row["date"]), float(row["value"]),

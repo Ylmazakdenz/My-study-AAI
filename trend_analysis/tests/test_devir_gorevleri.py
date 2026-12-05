@@ -1,0 +1,128 @@
+"""Hilal'in 24.11.2026 tarihli trend düzeltme listesi (Trend_Duzeltme_ve_Devir_Gorevleri) için testler.
+
+Her test hangi maddeye ait olduğunu adında taşır (m1, m3, m6 ...).
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from trendpipe import cli
+from trendpipe.storage import RunIntegrityError, read_timeseries
+
+SAMPLE = Path(__file__).resolve().parents[1] / "data" / "sample" / "20261120-212027"
+
+
+def _copy_sample(tmp_path: Path) -> Path:
+    dst = tmp_path / SAMPLE.name
+    shutil.copytree(SAMPLE, dst)
+    return dst
+
+
+# --- Madde 6: eksik dosya, kaynakta veri yokluğundan ayrılır --------------------------------------------------
+
+def test_m6_missing_timeseries_is_integrity_error(tmp_path):
+    run = _copy_sample(tmp_path)
+    (run / "processed" / "timeseries.csv").unlink()          # manifest var, zaman serisi yok
+    with pytest.raises(RunIntegrityError, match="Zorunlu dosya eksik"):
+        read_timeseries(run)
+
+
+def test_m6_cli_analyze_fails_loudly_on_missing_timeseries(tmp_path, capsys):
+    run = _copy_sample(tmp_path)
+    (run / "processed" / "timeseries.csv").unlink()
+    before = (run / "analysis.json").read_text(encoding="utf-8")
+    assert cli.main(["analyze", "--run", str(run)]) == 1
+    assert "Zorunlu dosya eksik" in capsys.readouterr().err
+    assert (run / "analysis.json").read_text(encoding="utf-8") == before   # eski analiz ezilmedi
+
+
+def test_m6_header_only_file_means_no_data_not_error(tmp_path):
+    """Kaynakların hiç veri vermediği gerçek durum: fetch başlık satırını yine de yazar -> boş sonuç, hata yok."""
+    run = _copy_sample(tmp_path)
+    p = run / "processed" / "timeseries.csv"
+    p.write_text(p.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    assert read_timeseries(run) == {}
+
+
+def test_m6_corrupt_header_is_integrity_error(tmp_path):
+    run = _copy_sample(tmp_path)
+    (run / "processed" / "timeseries.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    with pytest.raises(RunIntegrityError, match="eksik sütunlar"):
+        read_timeseries(run)
+
+
+# --- Madde 3: bozuk model yanıtı çökme yaratmaz ve kabul edilmez ----------------------------------------------
+
+import json  # noqa: E402
+
+from trendpipe.checks import review, structured_as_text  # noqa: E402
+from trendpipe.llm import interpret, render_markdown  # noqa: E402
+
+FIX = Path(__file__).parent / "fixtures"
+RUN = json.loads((FIX / "run_20261120_rows.json").read_text(encoding="utf-8"))
+ROWS, NAMES, W = RUN["rows"], RUN["names"], RUN["window"]
+GOOD = {"ozet": "Palto ilgisi geçen yılın da üzerinde.",
+        "one_cikanlar": [{"terim": "Palto", "kaynak": "Google Trends", "dayanak": "Dönemsel ve yıllık karşılaştırma.",
+                          "neden_onemli": "Yakın dönemde arttı ve geçen yılın aynı döneminden yüksek."}],
+        "urun_katkisi": [{"terim": "Palto", "oneri": "Öne çıkarmayı destekleyebilir."}],
+        "soyleyemediklerimiz": ["Veriler satın alma niyetini göstermez."]}
+
+BROKEN = [
+    pytest.param({**GOOD, "one_cikanlar": None}, id="one_cikanlar-null"),
+    pytest.param({**GOOD, "urun_katkisi": None}, id="urun_katkisi-null"),
+    pytest.param({**GOOD, "soyleyemediklerimiz": None}, id="soyleyemediklerimiz-null"),
+    pytest.param({**GOOD, "ozet": None}, id="ozet-null"),
+    pytest.param({k: v for k, v in GOOD.items() if k != "urun_katkisi"}, id="alan-eksik"),
+    pytest.param({**GOOD, "one_cikanlar": "Palto"}, id="liste-yerine-metin"),
+    pytest.param({**GOOD, "one_cikanlar": [None, 3, "x"]}, id="bozuk-liste-ogeleri"),
+    pytest.param({**GOOD, "urun_katkisi": [{"terim": None, "oneri": 5}]}, id="oge-alan-turu-yanlis"),
+    pytest.param([GOOD], id="nesne-yerine-liste"),
+]
+
+
+@pytest.mark.parametrize("data", BROKEN)
+def test_m3_broken_response_does_not_crash_and_is_rejected(data):
+    rev = review(data, ROWS, NAMES, W)                      # eskiden TypeError
+    assert rev["ok"] is False and rev["status"] == "rejected" and rev["issues"]
+    structured_as_text(data)                                # metne çevirme de çökmez
+    md = render_markdown({"data": data, "review": rev, "attempts": [{}], "chosen_attempt": 1, "elapsed_sec": 0},
+                         ROWS, NAMES, {"model": "m", "temperature": 0.2, "created_at": "t", "run_id": "r", "window": W})
+    assert "⚠️" in md
+
+
+def test_m3_schema_error_skips_text_checks_and_marks_report():
+    rev = review({**GOOD, "one_cikanlar": None}, ROWS, NAMES, W)
+    assert rev["schema_ok"] is False
+    assert rev["issues"] == ["'one_cikanlar' alanı eksik ya da türü yanlış."]   # metin denetimi bozuk veriye uygulanmadı
+    md = render_markdown({"data": {**GOOD, "one_cikanlar": None}, "review": rev, "attempts": [{}],
+                          "chosen_attempt": 1, "elapsed_sec": 0}, ROWS, NAMES,
+                         {"model": "m", "temperature": 0.2, "created_at": "t", "run_id": "r", "window": W})
+    assert "KABUL EDİLMEDİ" in md
+
+
+def test_m3_good_response_still_accepted():
+    rev = review(GOOD, ROWS, NAMES, W)
+    assert rev["ok"] and rev["status"] == "accepted" and rev["schema_ok"]
+
+
+def _ctx():
+    return {"brand": {}, "window": W, "flat_threshold_pct": 15,
+            "sources": {k: {"display": v, "description": "x"} for k, v in NAMES.items()}}
+
+
+def test_m3_correction_loop_recovers_from_broken_first_answer(monkeypatch):
+    answers = iter([json.dumps({**GOOD, "urun_katkisi": None}), json.dumps(GOOD)])
+    monkeypatch.setattr("trendpipe.llm.chat", lambda *a, **k: {"content": next(answers), "elapsed_sec": 1.0})
+    out = interpret(ROWS, _ctx(), {"model": "m"})
+    assert out["status"] == "accepted" and out["chosen_attempt"] == 2
+
+
+def test_m3_uncorrectable_answer_is_saved_as_rejected(monkeypatch):
+    monkeypatch.setattr("trendpipe.llm.chat",
+                        lambda *a, **k: {"content": json.dumps({**GOOD, "one_cikanlar": None}), "elapsed_sec": 1.0})
+    out = interpret(ROWS, _ctx(), {"model": "m"})
+    assert out["status"] == "rejected" and len(out["attempts"]) == 2

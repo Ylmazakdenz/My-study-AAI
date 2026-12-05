@@ -105,6 +105,9 @@ def fetch_run(cfg: dict, terms: list[Term], window: Window, sources: list[Source
                         for s in sources},
             "fetches": records,
         }
+        from .analysis import fetch_status
+        manifest["status"], manifest["status_reasons"] = fetch_status(
+            manifest, (cfg.get("analysis") or {}).get("primary_source"))
         write_json(run_dir / "manifest.json", manifest)
         log.info("çalıştırma bitti: %d/%d istek veri döndürdü", len(results), len(records))
         return run_dir
@@ -114,13 +117,22 @@ def fetch_run(cfg: dict, terms: list[Term], window: Window, sources: list[Source
 
 def analyze_dir(run_dir: Path, analysis_cfg: dict) -> list[dict]:
     """Kayıtlı çalıştırmayı analiz eder, analysis.json/csv yazar ve satırları döndürür (ağ gerekmez)."""
-    from .analysis import ANALYSIS_FIELDS, flatten_for_csv, term_decisions
+    from .analysis import ANALYSIS_FIELDS, analysis_status, fetch_status, flatten_for_csv, term_decisions
     from .storage import write_csv
     manifest = read_json(run_dir / "manifest.json")
     rows = analyze_run(manifest, read_timeseries(run_dir), {"analysis": analysis_cfg},
                        Window.from_dict(manifest["window"]))
+    decisions = term_decisions(rows)
+    fstat, _ = fetch_status(manifest, analysis_cfg.get("primary_source"))
+    status, reasons = analysis_status(decisions, fstat)
+    primary = next((r["source"] for r in rows if r.get("decision_role") == "primary"), None)
+    primary_errors = [{"term_id": r["term_id"], "series": r.get("series", "main"), "status": r["status"],
+                       "error": r.get("error")} for r in manifest["fetches"]
+                      if r.get("source") == primary and r.get("status") != "ok"]
     write_json(run_dir / "analysis.json", {"run_id": manifest["run_id"], "created_at": utc_now(),
+                                           "status": status, "status_reasons": reasons,
+                                           "primary_source": primary, "primary_source_errors": primary_errors,
                                            "window": manifest["window"], "analysis_settings": analysis_cfg,
-                                           "decisions": term_decisions(rows), "rows": rows})
+                                           "decisions": decisions, "rows": rows})
     write_csv(run_dir / "analysis.csv", flatten_for_csv(rows), ANALYSIS_FIELDS)
     return rows

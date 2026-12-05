@@ -31,9 +31,9 @@ def _setup(cfg, tmp_path, monkeypatch, sess, ttl=24):
     return p
 
 
-def _run(p, tmp_path, *extra):
+def _run(p, tmp_path, *extra, rc=0):
     assert cli.main(["fetch", "--config", str(p), "--out-dir", str(tmp_path / "r"), "--end", END.isoformat(),
-                     *extra]) == 0
+                     *extra]) == rc
     run = sorted((tmp_path / "r").iterdir())[-1]
     return run, json.loads((run / "manifest.json").read_text(encoding="utf-8"))
 
@@ -60,10 +60,10 @@ def test_errors_are_not_cached(cfg, tmp_path, monkeypatch):
     sess = FakeSession({"Makale_A": FakeResponse(200, wiki_body(w.start, [10] * 14)),
                         "Makale_B": FakeResponse(429, "Too many requests")})
     p = _setup(cfg, tmp_path, monkeypatch, sess)
-    _run(p, tmp_path)
+    _run(p, tmp_path, rc=3)                       # bir istek hatalı -> degraded
     import time
     time.sleep(1.1)
-    _, m2 = _run(p, tmp_path)
+    _, m2 = _run(p, tmp_path, rc=3)
     st = {f["term_id"]: (f["status"], f["from_cache"]) for f in m2["fetches"]}
     assert st["a"] == ("ok", True) and st["b"] == ("error", False)      # hatalı olan yeniden denendi
     assert sum("Makale_B" in c[0] for c in sess.calls) == 2

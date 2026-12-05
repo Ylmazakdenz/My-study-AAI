@@ -163,7 +163,7 @@ v0.3.2 ile yeniden yorumda bu sorunların hiçbiri tekrarlanmadı. Kalan tek uya
 için daha fazla yıl gerekir" cümlesi kaynak karşılaştırması sanıldı (v0.3.3'te düzeltildi). Model sınırları tek
 maddede birleştirdiği için bu da artık denetleniyor.
 
-## K19 — Hilal'in trend düzeltme listesi: madde 6, 3 ve 1 (05.12)
+## K19 — Hilal'in trend düzeltme listesi: madde 6, 3, 1, 7, 2 ve 4 (05.12)
 
 Kaynak: Hilal'in 24.11.2026 tarihli "Trend Düzeltme ve Devir Görevleri" belgesi. Testler
 `tests/test_devir_gorevleri.py` içinde, madde numarasıyla (`test_m1_…`, `test_m3_…`, `test_m6_…`).
@@ -173,6 +173,10 @@ Kaynak: Hilal'in 24.11.2026 tarihli "Trend Düzeltme ve Devir Görevleri" belges
 | 6 | `processed/timeseries.csv` yoksa boş sonuç dönüyor, eksik teslim "kaynakta veri yok" gibi analiz ediliyordu | `RunIntegrityError`; sütunları bozuksa da hata. `fetch` dosyayı her zaman yazdığı için (veri yoksa yalnız başlık) yalnız başlıklı dosya gerçek "veri yok" durumudur |
 | 3 | Model bir alanı `null` verince denetim `TypeError` ile çöküyor, şema hatasına rağmen veri metne çevrilip denetleniyordu | Tüm okumalar güvenli; şema geçersizse metin denetimi yapılmaz; `status: accepted/rejected` (`interpretation.json`), raporda "KABUL EDİLMEDİ" uyarısı; düzeltme döngüsü korunur |
 | 1 | Terimin adayı, aday etiketi taşıyan en öncelikli kaynaktan seçiliyordu; Hırka ve Kot pantolon Türkiye'de yatayken İngilizce Vikipedi üzerinden öne çıkıyordu | Pazar kararı yalnızca ana kaynaktan (`primary_source`); yatay sonuç korunur; ana kaynak yetersiz/yoksa yerine başka kaynak konmaz. `analysis.json` → `decisions[]` (makine okunur kapsam, durum, çelişki) |
+
+| 7 | Tek bir önceki yılla karşılaştırmaya "her yıl görülen mevsimsel artış" deniyordu | Görünen adlar, anlamlar ve öneri tonları yalnızca ölçüleni söylüyor ("artış, geçen yılla benzer düzey"); model kuralı ve denetim mevsimsellik iddiasını her etikette reddediyor; eşikler "filtre, garanti değil" diye açıklandı. Etiket kimlikleri geriye uyumluluk için aynı |
+| 2 | Yüzdeler yalnızca "sonuçların içinde bir yerde var mı" diye ve mutlak değerle denetleniyordu; Palto'nun %72,1 ve %33,1 değerleri yer değiştirince yanıt yine kabul ediliyordu | Her yüzde, öğenin kaydı (terim + kaynak), yakındaki ölçüm kelimesi (dönemsel / yıllık) ve yön ile denetleniyor; yer değiştirme, başka kayda ait değer ve ters yön ayrı mesajlarla reddediliyor |
+| 4 | Hiç veri yokken `fetch`, denetimden geçmeyen yanıtta `interpret` başarı koduyla bitiyordu | `manifest.json` / `analysis.json` → `status` (`ready`/`degraded`/`failed`) ve `status_reasons`; `primary_source_errors`; `interpretation.json` → `accepted`/`rejected`/`skipped`. Çıkış kodları 0/3/4; `all` başarısız veriyle analiz ve yoruma geçmez; README'de politika |
 
 Hesaplanan değerler değişmedi (dört örnek çalıştırma yeniden analiz edilip karşılaştırıldı). Değişen: aday listesi.
 20.11 örneğinde aday sayısı 6'dan 4'e indi (Hırka, Kot pantolon Türkiye'de yatay). Google Trends içermeyen eski

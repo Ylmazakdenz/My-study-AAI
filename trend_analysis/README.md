@@ -70,6 +70,30 @@ trendpipe interpret --out-dir data/runs --run 20261120-212027
 - Komuttan: `--terms trenckot,hirka`, `--term "Yelek"`, `--sources google_trends`, `--end 2026-11-15`,
   başka marka için `--config config/marka_b.yaml`.
 
+### Çalıştırma durumları ve çıkış kodları
+
+Her aşama sonucunun sonraki aşamaya uygun olup olmadığını dosyaya yazar ve çıkış koduyla bildirir. Komutun bitmesi
+tek başına başarı demek değildir.
+
+| Durum | Nerede | Anlamı | Çıkış kodu |
+|---|---|---|---|
+| `ready` / `accepted` | `manifest.json`, `analysis.json` / `interpretation.json` → `status` | Tüm istekler başarılı, tüm terimler için karar var / model yanıtı tüm denetimlerden geçti | `0` |
+| `degraded` | `manifest.json`, `analysis.json` | Kullanılabilir sonuç var ama bazı istekler veri döndürmedi ya da bazı terimler için Türkiye kararı yok; nedenleri `status_reasons` içinde | `3` |
+| `failed` | `manifest.json`, `analysis.json` | Kullanılabilir sonuç yok: hiç veri yok ya da ana kaynak (Google Trends) hiç veri vermedi. `all` analiz ve yoruma geçmez | `4` |
+| `rejected` / `skipped` | `interpretation.json` → `status` | Model yanıtı bir düzeltme denemesinden sonra da denetimden geçmedi / analiz `failed` olduğu için model çağrılmadı. Bu yorum sonraki aşamada kullanılmaz | `4` |
+
+Diğer kodlar: `1` ayar ya da dosya hatası (ör. eksik `processed/timeseries.csv`), `2` modele bağlanılamadı. Çıkış kodları
+`fetch`, `interpret` ve `all` içindir; `analyze` kayıtlı veriyi çevrimdışı yeniden hesaplar, `0` ile biter ve durumu
+`analysis.json`'a yazar.
+
+**Kısmi başarı politikası:** Bir isteğin başarısız olması çalıştırmayı durdurmaz; sonuç `degraded` olur ve eksikler
+listelenir. Terim başına karar `analysis.json` → `decisions[].decision_status` alanındadır: `no_change` (veri var,
+değişim yok), `primary_insufficient` (veri yetersiz), `primary_missing` (veri yok). Bu üçü birbirine karıştırılmaz.
+
+**Tekrar deneme sınırları** (`config.yaml` → `sources`): Google Trends en fazla 2 tekrar (60 ve 120 sn bekleyerek);
+art arda 2 terimde hız sınırına (429) takılırsa kalan terimleri denemez. Vikipedi en fazla 3 tekrar (20 sn'den
+başlayarak). Hız sınırında sonsuz deneme yapılmaz; başarılı yanıtlar 24 saat önbellekte tutulur.
+
 ## Model bağlantısı
 
 **Hocanın kodu** (`SENG360_Agentic_AI_Search_LLMs_V1`) Ollama'yı Google Colab'a kurar, sunucuyu Colab makinesinin

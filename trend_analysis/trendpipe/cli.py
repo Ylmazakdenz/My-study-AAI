@@ -90,9 +90,19 @@ def cmd_fetch(args) -> Path:
           "processed/, run.log)")
     if cached and not args.refresh:
         print(f"Önbellek süresi {cache.ttl_hours:g} saat; kaynaktan yeniden çekmek için: --refresh")
-    if ok == 0:
-        print("[UYARI] Hiç veri alınamadı; yukarıdaki hata mesajlarına bakın.", file=sys.stderr)
+    _print_status("Veri çekme", m.get("status"), m.get("status_reasons"))
     return run_dir
+
+
+# Çıkış kodları (README → "Çıkış kodları"). 1: ayar/dosya hatası, 2: modele bağlanılamadı (mevcut).
+EXIT = {"ready": 0, "accepted": 0, "degraded": 3, "failed": 4, "rejected": 4, "skipped": 4}
+
+
+def _print_status(stage: str, status: str | None, reasons: list[str] | None) -> None:
+    icon = {"ready": "✅", "accepted": "✅", "degraded": "⚠️", "failed": "❌", "rejected": "❌", "skipped": "❌"}
+    print(f"\n{stage} durumu: {icon.get(status, '?')} {status}", file=sys.stderr if status != "ready" else sys.stdout)
+    for r in reasons or []:
+        print(f"  - {r}", file=sys.stderr if status != "ready" else sys.stdout)
 
 
 def cmd_analyze(args, run_dir: Path | None = None) -> Path:
@@ -104,7 +114,8 @@ def cmd_analyze(args, run_dir: Path | None = None) -> Path:
     else:
         a = load_config(args.config)["analysis"]
     rows = analyze_dir(run_dir, a)
-    print(f"Analiz: {run_dir}/analysis.csv\n")
+    an = read_json(run_dir / "analysis.json")
+    print(f"Analiz: {run_dir}/analysis.csv  (durum: {an.get('status')})\n")
     print(f"  {'kaynak':13} {'terim':16} {'dönemsel':>9} {'yıllık':>9}  etiket")
     for r in sorted(rows, key=lambda r: (r["source"], -(r.get("pct_change") or -1e9))):
         print(f"  {r['source']:13} {r['label']:16} {_pct(r.get('pct_change')):>9} "
@@ -121,6 +132,14 @@ def cmd_interpret(args, run_dir: Path | None = None, analyzed: bool = False) -> 
         cmd_analyze(args, run_dir)
     analysis = read_json(run_dir / "analysis.json")
     rows = analysis["rows"]
+    if analysis.get("status") == "failed":
+        # Kullanılabilir sonuç yokken model çağrılmaz; sonraki aşama için açık "skipped" kaydı bırakılır.
+        write_json(run_dir / "interpretation.json", {"run_id": manifest["run_id"], "status": "skipped",
+                                                     "reason": "analysis.json durumu 'failed'",
+                                                     "analysis_status_reasons": analysis.get("status_reasons")})
+        _print_status("Yorum", "skipped", ["Analiz kullanılabilir sonuç üretmedi; model çağrılmadı."]
+                      + (analysis.get("status_reasons") or []))
+        return EXIT["skipped"]
     used = {r["source"] for r in rows}
     sources = {k: {"display": display_name(k, v), "description": v["description"]}
                for k, v in manifest["sources"].items() if k in used}
@@ -152,7 +171,10 @@ def cmd_interpret(args, run_dir: Path | None = None, analyzed: bool = False) -> 
     (run_dir / "interpretation.md").write_text(md, encoding="utf-8")
     print("\n" + md)
     print(f"Kayıt: {run_dir}/interpretation.md")
-    return 0
+    if out["status"] != "accepted":
+        _print_status("Yorum", out["status"], ["Model yanıtı denetimden geçmedi; sonraki aşamada kullanılmamalı."])
+        return EXIT[out["status"]]
+    return EXIT.get(analysis.get("status"), 0)
 
 
 def cmd_doctor(args) -> int:
@@ -191,9 +213,14 @@ def cmd_clean(args) -> int:
 
 def cmd_all(args) -> int:
     run_dir = cmd_fetch(args)
+    if read_json(run_dir / "manifest.json").get("status") == "failed":
+        print("Veri çekme başarısız; analiz ve yorum yapılmadı.", file=sys.stderr)
+        return EXIT["failed"]
     print()
     cmd_analyze(args, run_dir)
-    return 0 if args.skip_llm else cmd_interpret(args, run_dir, analyzed=True)
+    if args.skip_llm:
+        return EXIT.get(read_json(run_dir / "analysis.json").get("status"), 0)
+    return cmd_interpret(args, run_dir, analyzed=True)
 
 
 # ---------------- argparse ----------------
@@ -256,8 +283,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "check-llm":
             return cmd_check_llm(args)
         if args.cmd == "fetch":
-            cmd_fetch(args)
-            return 0
+            run_dir = cmd_fetch(args)
+            return EXIT.get(read_json(run_dir / "manifest.json").get("status"), 0)
         if args.cmd == "analyze":
             cmd_analyze(args)
             return 0

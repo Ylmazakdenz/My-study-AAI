@@ -33,7 +33,7 @@ def test_end_to_end_fetch_and_analyze(cfg, tmp_path, monkeypatch, capsys):
 
     rc = cli.main(["all", "--config", str(cfg_path), "--out-dir", str(tmp_path / "runs"),
                    "--end", END.isoformat(), "--skip-llm"])
-    assert rc == 0
+    assert rc == 3                       # kısmen başarılı (degraded): bir sorgu veri döndürmedi
     run = next((tmp_path / "runs").iterdir())
     import json
     m = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
@@ -89,8 +89,9 @@ def test_stops_after_consecutive_429(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "build_sources", lambda c, only=None, user_agent="": orig(c, only, user_agent, sess))
     p = tmp_path / "c.yaml"
     p.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
-    assert cli.main(["fetch", "--config", str(p), "--out-dir", str(tmp_path / "r"), "--end", END.isoformat()]) == 0
+    assert cli.main(["fetch", "--config", str(p), "--out-dir", str(tmp_path / "r"), "--end", END.isoformat()]) == 4
     m = json.loads(next((tmp_path / "r").iterdir()).joinpath("manifest.json").read_text(encoding="utf-8"))
+    assert m["status"] == "failed"                                # hiç veri yok: başarı gibi görünmüyor
     assert len(sess.calls) == 2                                   # 3. ve 4. terim denenmedi
     assert all(f["status"] == "error" for f in m["fetches"])
     assert "Denenmedi" in m["fetches"][2]["error"] and m["fetches"][2]["attempts"] == 0

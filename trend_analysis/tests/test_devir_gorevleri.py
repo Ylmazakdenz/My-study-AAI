@@ -257,3 +257,107 @@ def test_m2_numbers_in_suggestion_and_summary_are_bound_too():
     assert "yer değiştirmiş" in _iss(bad)
     bad = {**_with_dayanak("Google Trends; dönemsel %72,1."), "ozet": "Palto yıllık %72,1 arttı."}
     assert "yer değiştirmiş" in _iss(bad)
+
+
+# --- Madde 4: çalıştırma durumları ve çıkış kodları --------------------------------------------------------
+
+import sys as _sys  # noqa: E402
+import types  # noqa: E402
+
+import yaml  # noqa: E402
+from conftest import END, FakeResponse, FakeSession, wiki_body  # noqa: E402
+
+from trendpipe.analysis import RunStatus, analysis_status, fetch_status  # noqa: E402
+from trendpipe.config import compute_window  # noqa: E402
+
+CONFIG = Path(__file__).resolve().parents[1] / "config" / "config.yaml"
+
+
+def _fake_ollama(monkeypatch, reply):
+    class Client:
+        def __init__(self, host=None, timeout=None):
+            pass
+
+        def chat(self, model, messages, options=None, format=None):
+            return {"message": {"content": reply if isinstance(reply, str) else json.dumps(reply)}}
+    mod = types.ModuleType("ollama")
+    mod.Client = Client
+    monkeypatch.setitem(_sys.modules, "ollama", mod)
+
+
+def _fetch_cfg(cfg, tmp_path, monkeypatch, responses, terms=("a", "b")):
+    sess = FakeSession(responses, default=FakeResponse(429, "Too many requests"))
+    cfg["window"]["yoy"] = False
+    cfg["sources"] = {"wikimedia": {"enabled": True, "normalize_by_project": False, "max_retries": 0}}
+    cfg["terms"] = [{"id": t, "label": t.upper(), "queries": {"wikimedia": f"Makale_{t}"}} for t in terms]
+    cfg["analysis"]["low_volume"] = {}
+    import trendpipe.sources as srcmod
+    orig = srcmod.build_sources
+    monkeypatch.setattr(cli, "build_sources", lambda c, only=None, user_agent="": orig(c, only, user_agent, sess))
+    p = tmp_path / "c.yaml"
+    p.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    return p
+
+
+def test_m4_total_failure_is_not_reported_as_success(cfg, tmp_path, monkeypatch):
+    p = _fetch_cfg(cfg, tmp_path, monkeypatch, {})                      # her istek 429
+    rc = cli.main(["all", "--config", str(p), "--out-dir", str(tmp_path / "r"), "--end", END.isoformat(),
+                   "--skip-llm"])
+    run = next((tmp_path / "r").iterdir())
+    m = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    assert rc == 4 and m["status"] == RunStatus.FAILED and m["status_reasons"]
+    assert not (run / "analysis.json").exists()                          # başarısız veri sonraki adıma geçmedi
+
+
+def test_m4_partial_success_is_degraded_with_reasons(cfg, tmp_path, monkeypatch):
+    w = compute_window(cfg, end=END)
+    p = _fetch_cfg(cfg, tmp_path, monkeypatch, {"Makale_a": FakeResponse(200, wiki_body(w.start, [50] * 14))})
+    rc = cli.main(["all", "--config", str(p), "--out-dir", str(tmp_path / "r"), "--end", END.isoformat(),
+                   "--skip-llm"])
+    run = next((tmp_path / "r").iterdir())
+    m = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    a = json.loads((run / "analysis.json").read_text(encoding="utf-8"))
+    assert rc == 3 and m["status"] == a["status"] == RunStatus.DEGRADED
+    assert "b" in m["status_reasons"][0] and a["primary_source_errors"][0]["term_id"] == "b"
+    dec = {d["term_id"]: d["decision_status"] for d in a["decisions"]}
+    assert dec == {"a": "no_change", "b": "primary_missing"}            # veri var-değişim yok ≠ veri yok
+
+
+def test_m4_primary_source_without_data_fails_run():
+    manifest = {"sources": {"google_trends": {}, "wikimedia": {}},
+                "fetches": [{"source": "google_trends", "term_id": "a", "status": "rate_limited"},
+                            {"source": "wikimedia", "term_id": "a", "status": "ok"}]}
+    status, reasons = fetch_status(manifest, "google_trends")
+    assert status == RunStatus.FAILED and "Ana kaynak" in reasons[0]
+    assert analysis_status([{"label": "A", "decision_status": "primary_missing"}])[0] == RunStatus.FAILED
+
+
+def test_m4_sample_run_is_ready(tmp_path):
+    run = _copy_sample(tmp_path)
+    assert cli.main(["analyze", "--run", str(run)]) == 0
+    a = json.loads((run / "analysis.json").read_text(encoding="utf-8"))
+    assert a["status"] == RunStatus.READY and a["primary_source"] == "google_trends" and a["primary_source_errors"] == []
+
+
+def test_m4_rejected_model_answer_exits_nonzero(tmp_path, monkeypatch):
+    run = _copy_sample(tmp_path)
+    _fake_ollama(monkeypatch, {**GOOD, "one_cikanlar": None})          # iki denemede de bozuk
+    assert cli.main(["interpret", "--config", str(CONFIG), "--run", str(run)]) == 4
+    i = json.loads((run / "interpretation.json").read_text(encoding="utf-8"))
+    assert i["status"] == "rejected" and len(i["attempts"]) == 2
+
+
+def test_m4_accepted_model_answer_exits_zero(tmp_path, monkeypatch):
+    run = _copy_sample(tmp_path)
+    _fake_ollama(monkeypatch, GOOD)
+    assert cli.main(["interpret", "--config", str(CONFIG), "--run", str(run)]) == 0
+    assert json.loads((run / "interpretation.json").read_text(encoding="utf-8"))["status"] == "accepted"
+
+
+def test_m4_failed_analysis_skips_model(tmp_path, monkeypatch):
+    run = tmp_path / "20261118-231912"
+    shutil.copytree(SAMPLE.parent / run.name, run)                       # Google Trends yok -> Türkiye kararı yok
+    _fake_ollama(monkeypatch, "model çağrılmamalıydı")
+    assert cli.main(["interpret", "--config", str(CONFIG), "--run", str(run)]) == 4
+    i = json.loads((run / "interpretation.json").read_text(encoding="utf-8"))
+    assert i["status"] == "skipped" and "attempts" not in i

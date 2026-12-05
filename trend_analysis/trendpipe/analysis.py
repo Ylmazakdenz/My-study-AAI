@@ -506,5 +506,50 @@ def term_decisions(rows: list[dict]) -> list[dict]:
     return out
 
 
+class RunStatus:
+    """Çalıştırmanın sonraki aşamaya uygunluğu (devir listesi madde 4)."""
+
+    READY = "ready"          # tüm istekler başarılı / tüm terimler için karar var
+    DEGRADED = "degraded"    # kullanılabilir sonuç var ama eksikler var (nedenleri status_reasons'ta)
+    FAILED = "failed"        # kullanılabilir sonuç yok; sonraki aşama bu çalıştırmayı kullanmamalı
+
+
+def fetch_status(manifest: dict, primary: str | None = None) -> tuple[str, list[str]]:
+    """Veri çekme aşamasının durumu: hiç veri yoksa ya da ana kaynak hiç veri vermediyse failed."""
+    f = manifest.get("fetches") or []
+    ok = [r for r in f if r.get("status") == "ok"]
+    primary = primary or next(iter(manifest.get("sources") or {}), None)
+    prim = [r for r in f if r.get("source") == primary and r.get("series", "main") == "main"]
+    failed_reqs = [r for r in f if r.get("status") != "ok"]
+    reasons = []
+    if not ok:
+        reasons.append("Hiçbir istek veri döndürmedi.")
+    elif prim and not any(r.get("status") == "ok" for r in prim):
+        reasons.append(f"Ana kaynak ({primary}) hiçbir terim için veri döndürmedi.")
+    if reasons:
+        return RunStatus.FAILED, reasons
+    if failed_reqs:
+        by = {}
+        for r in failed_reqs:
+            by.setdefault(f"{r['source']} ({r.get('status')})", []).append(r["term_id"])
+        return RunStatus.DEGRADED, [f"{len(failed_reqs)}/{len(f)} istek veri döndürmedi: "
+                                    + "; ".join(f"{k}: {', '.join(v)}" for k, v in by.items())]
+    return RunStatus.READY, []
+
+
+def analysis_status(decisions: list[dict], fetch: str | None = None) -> tuple[str, list[str]]:
+    """Analizin durumu: hiçbir terim için pazar kararı yoksa failed; bazı terimler kararsızsa degraded."""
+    undecided = [d["label"] for d in decisions
+                 if d["decision_status"] in (Decision.PRIMARY_MISSING, Decision.PRIMARY_INSUFFICIENT)]
+    if not decisions or len(undecided) == len(decisions):
+        return RunStatus.FAILED, ["Hiçbir terim için ana kaynaktan karar çıkmadı (veri yok ya da yetersiz)."]
+    reasons = []
+    if undecided:
+        reasons.append(f"Ana kaynakta verisi olmayan ya da yetersiz terimler: {', '.join(undecided)}.")
+    if fetch and fetch != RunStatus.READY:
+        reasons.append("Bazı istekler veri döndürmedi (manifest.json → status_reasons).")
+    return (RunStatus.DEGRADED if reasons else RunStatus.READY), reasons
+
+
 def flatten_for_csv(rows: list[dict]) -> list[dict]:
     return [{**r, "notes": " | ".join(r.get("notes") or [])} for r in rows]

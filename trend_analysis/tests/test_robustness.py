@@ -46,8 +46,9 @@ def test_unexpected_adapter_error_does_not_abort_run(cfg, tmp_path, monkeypatch)
     cfg["terms"].insert(0, {"id": "x", "label": "X", "queries": {"wikimedia": "Iyi"}})
     p = tmp_path / "c.yaml"
     p.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
-    assert cli.main(["fetch", "--config", str(p), "--out-dir", str(tmp_path / "r"), "--end", END.isoformat()]) == 0
+    assert cli.main(["fetch", "--config", str(p), "--out-dir", str(tmp_path / "r"), "--end", END.isoformat()]) == 3
     m = json.loads(next((tmp_path / "r").iterdir()).joinpath("manifest.json").read_text(encoding="utf-8"))
+    assert m["status"] == "degraded"
     st = {f["term_id"]: f for f in m["fetches"]}
     assert st["x"]["status"] == "error" and "Beklenmeyen hata" in st["x"]["error"]
     assert st["b"]["status"] == "error" and "çözümlenemedi" in st["b"]["error"]

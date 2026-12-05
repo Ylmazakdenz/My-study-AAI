@@ -9,6 +9,7 @@ ajanlar (ürün eşleştirme, içerik) bu dosyaları girdi olarak kullanır; ala
 |---|---|
 | `run_id`, `created_at` | Çalıştırma kimliği ve oluşturma zamanı (UTC) |
 | `tool_version` | trendpipe sürümü |
+| `status`, `status_reasons` | Veri çekme durumu: `ready`, `degraded`, `failed` (bkz. README → "Çalıştırma durumları") |
 | `environment` | `git_commit`, `git_dirty` (commit'lenmemiş değişiklik), `python`, `platform`, temel paket sürümleri |
 | `brand`, `window` | Marka bilgisi; dönemler (`baseline_*`, `recent_*`, `ly_*` = geçen yılın aynı dönemi) |
 | `analysis_settings` | Çalıştırma anındaki analiz ayarları |
@@ -36,7 +37,9 @@ ajanlar (ürün eşleştirme, içerik) bu dosyaları girdi olarak kullanır; ala
 
 ## analysis.json / analysis.csv — hesaplanan sonuçlar
 
-`analysis.json` = `{run_id, created_at, window, analysis_settings, decisions[], rows[]}`.
+`analysis.json` = `{run_id, created_at, status, status_reasons[], primary_source, primary_source_errors[], window,
+analysis_settings, decisions[], rows[]}`. `status`: `ready` / `degraded` / `failed`; `primary_source_errors`: ana
+kaynağın veri vermediği istekler (`term_id`, `series`, `status`, `error`). Sonraki aşama `failed` analizi kullanmaz.
 
 `decisions[]` — terim başına pazar kararı (yalnızca ana kaynaktan; bkz. [yontem.md](yontem.md#5-model-yorumu)):
 
@@ -68,8 +71,8 @@ ajanlar (ürün eşleştirme, içerik) bu dosyaları girdi olarak kullanır; ala
 
 ## interpretation.json / interpretation.md — model yorumu
 
-`interpretation.json`: `model`, `temperature`, `status` (`accepted` = tüm denetimlerden geçti, `rejected` = geçmedi;
-sonraki aşama yalnızca `accepted` yorumu kullanır), `environment`, `review` (denetim sonucu ve sorunlar; `schema_ok`),
+`interpretation.json`: `model`, `temperature`, `status` (`accepted` = tüm denetimlerden geçti, `rejected` = geçmedi,
+`skipped` = analiz `failed` olduğu için model çağrılmadı; sonraki aşama yalnızca `accepted` yorumu kullanır), `environment`, `review` (denetim sonucu ve sorunlar; `schema_ok`),
 `chosen_attempt`, `response` (modelin JSON yanıtı: `ozet`, `one_cikanlar[]` = `terim`, `kaynak`, `neden_onemli`,
 `dayanak`; `urun_katkisi[]`; `soyleyemediklerimiz[]`), `attempts[]` (her denemenin ham yanıtı ve denetimi), `prompt`.
 `interpretation.md`: Python'un oluşturduğu rapor (özet, 4 bölüm, sistem notları, tüm sonuçlar tablosu).

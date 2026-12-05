@@ -31,7 +31,7 @@ ANALYSIS_FIELDS = [
     "ly_start", "ly_end", "yoy_result", "yoy_granularity", "yoy_ly_points", "yoy_recent_points",
     "yoy_ly_mean", "yoy_recent_mean", "yoy_pct_change", "yoy_direction", "yoy_t_stat", "yoy_low_volume",
     "yoy_signal",
-    "trend_label", "rank_in_source", "notes",
+    "trend_label", "market_scope", "decision_role", "rank_in_source", "notes",
 ]
 
 
@@ -418,6 +418,13 @@ def analyze_run(manifest: dict, series: dict, cfg: dict, window: Window) -> list
         r["yoy_signal"] = classify_yoy(r) if r.get("yoy_result") not in (None, Result.NOT_FETCHED) else None
         r["trend_label"] = trend_label(r["signal"], r["yoy_signal"])
 
+    # Pazar kapsamı ve karar rolü (devir listesi madde 1): Türkiye kararı yalnızca ana kaynaktan çıkar.
+    primary = a.get("primary_source") or next(iter(manifest.get("sources") or {}), None)
+    scope = a.get("source_scope") or {}
+    for r in rows:
+        r["market_scope"] = scope.get(r["source"], "bilinmiyor")
+        r["decision_role"] = "primary" if r["source"] == primary else "context"
+
     # Sıralama yalnızca aynı kaynak içinde ve hesaplanabilen yüzde değişimlere göre yapılır.
     for src in {r["source"] for r in rows}:
         ranked = sorted([r for r in rows if r["source"] == src and r.get("pct_change") is not None],
@@ -425,6 +432,76 @@ def analyze_run(manifest: dict, series: dict, cfg: dict, window: Window) -> list
         for i, r in enumerate(ranked, 1):
             r["rank_in_source"] = i
     return rows
+
+
+UP_TRENDS = {Trend.ABOVE_SEASON_UP, Trend.SEASONAL_UP, Trend.SEASONAL_UP_WEAKER, Trend.UP_YOY_UNKNOWN,
+             Trend.YEARLY_UP}
+DOWN_TRENDS = {Trend.ABOVE_SEASON_DOWN, Trend.SEASONAL_DOWN, Trend.SEASONAL_DOWN_STRONGER, Trend.DOWN_YOY_UNKNOWN,
+               Trend.YEARLY_DOWN}
+UNUSABLE_TRENDS = {Trend.WEAK, Trend.INSUFFICIENT, Trend.NO_DATA}
+
+
+class Decision:
+    """Terim başına pazar kararının durumu (makine tarafından okunur)."""
+
+    SIGNAL = "signal"                          # ana kaynak yeterli ve artış/düşüş gösteriyor
+    NO_CHANGE = "no_change"                    # ana kaynak yeterli ve belirgin değişim yok (yatay sonuç korunur)
+    PRIMARY_INSUFFICIENT = "primary_insufficient"  # ana kaynak var ama veri yetersiz / düşük hacim
+    PRIMARY_MISSING = "primary_missing"        # ana kaynak bu terim için alınamadı ya da hiç yok
+
+
+def _dir(label: str | None) -> int:
+    return 1 if label in UP_TRENDS else -1 if label in DOWN_TRENDS else 0
+
+
+def term_decisions(rows: list[dict]) -> list[dict]:
+    """Her terim için pazar kararı: yalnızca ana kaynak (decision_role=primary) karar verir.
+
+    - Ana kaynak yeterliyse etiketi karardır; "belirgin değişim yok" da bir karardır ve başka kaynağın artışı onun
+      yerine geçmez (20.11 örneği: Hırka Türkiye'de yatay, İngilizce Vikipedi'de artış -> Türkiye kararı "yatay").
+    - Ana kaynak yetersiz ya da yoksa diğer kaynaklar otomatik olarak yerine konmaz: karar yok, `weakened` true.
+    - Diğer kaynaklar `context` listesinde kapsamlarıyla verilir; ana kaynakla ters yönde olanlar `conflict`.
+    """
+    by_term: dict[str, list[dict]] = {}
+    for r in rows:
+        by_term.setdefault(r["term_id"], []).append(r)
+    out = []
+    for tid, rs in by_term.items():
+        prim = next((r for r in rs if r.get("decision_role") == "primary"), None)
+        ctx = [r for r in rs if r is not prim]
+        if prim is None or prim.get("fetch_status") != "ok":
+            status = Decision.PRIMARY_MISSING
+        elif prim.get("trend_label") in UNUSABLE_TRENDS:
+            status = Decision.PRIMARY_INSUFFICIENT
+        elif prim.get("trend_label") == Trend.NO_CHANGE:
+            status = Decision.NO_CHANGE
+        else:
+            status = Decision.SIGNAL
+        decided = status in (Decision.SIGNAL, Decision.NO_CHANGE)
+        pdir = _dir(prim.get("trend_label")) if decided else 0
+        context = []
+        for r in ctx:
+            cdir = _dir(r.get("trend_label"))
+            context.append({"source": r["source"], "market_scope": r.get("market_scope"),
+                            "trend_label": r.get("trend_label"),
+                            "conflict": bool(decided and cdir and cdir != pdir)})
+        reasons = []
+        if status == Decision.PRIMARY_MISSING:
+            reasons.append("Ana kaynak bu terim için veri vermedi; diğer kaynaklar Türkiye kararı yerine konmadı.")
+        elif status == Decision.PRIMARY_INSUFFICIENT:
+            reasons.append("Ana kaynakta veri yetersiz ya da hacim düşük; Türkiye kararı verilmedi.")
+        if any(c["conflict"] for c in context):
+            reasons.append("Başka bir kaynak ana kaynakla ters yönde; karar yalnızca ana kaynağa dayanır.")
+        ref = prim or rs[0]
+        out.append({
+            "term_id": tid, "label": ref["label"], "decision_source": prim["source"] if prim else None,
+            "market_scope": prim.get("market_scope") if prim else None,
+            "query": prim.get("query") if prim else None,
+            "decision_status": status, "trend_label": prim.get("trend_label") if decided else None,
+            "usable": status == Decision.SIGNAL, "weakened": not decided or any(c["conflict"] for c in context),
+            "reasons": reasons, "context": context,
+        })
+    return out
 
 
 def flatten_for_csv(rows: list[dict]) -> list[dict]:

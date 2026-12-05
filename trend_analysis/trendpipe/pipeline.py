@@ -114,13 +114,13 @@ def fetch_run(cfg: dict, terms: list[Term], window: Window, sources: list[Source
 
 def analyze_dir(run_dir: Path, analysis_cfg: dict) -> list[dict]:
     """Kayıtlı çalıştırmayı analiz eder, analysis.json/csv yazar ve satırları döndürür (ağ gerekmez)."""
-    from .analysis import ANALYSIS_FIELDS, flatten_for_csv
+    from .analysis import ANALYSIS_FIELDS, flatten_for_csv, term_decisions
     from .storage import write_csv
     manifest = read_json(run_dir / "manifest.json")
     rows = analyze_run(manifest, read_timeseries(run_dir), {"analysis": analysis_cfg},
                        Window.from_dict(manifest["window"]))
     write_json(run_dir / "analysis.json", {"run_id": manifest["run_id"], "created_at": utc_now(),
                                            "window": manifest["window"], "analysis_settings": analysis_cfg,
-                                           "rows": rows})
+                                           "decisions": term_decisions(rows), "rows": rows})
     write_csv(run_dir / "analysis.csv", flatten_for_csv(rows), ANALYSIS_FIELDS)
     return rows

@@ -174,22 +174,26 @@ def raw_unit(source: str) -> str:
     return "göreli ilgi, 0-100" if source.startswith("google_trends") else "değer"
 
 
-def candidates(rows: list[dict], source_order: list[str] | None = None) -> list[dict]:
-    """Modelin seçebileceği terim-kaynak çiftleri (Python belirler): terim başına bir aday.
-
-    Bir terim birden çok kaynakta aday etiketi taşıyorsa önceliği en yüksek kaynak seçilir (source_order; verilmezse
-    satırlardaki ilk görünüş sırası = config sırası).
-    """
+def primary_source(rows: list[dict], source_order: list[str] | None = None) -> str | None:
+    """Pazar kararını veren kaynak: analizin işaretlediği (decision_role=primary); eski kayıtlarda kaynak sırasının
+    ilki (config sırası; Türkiye için Google Trends)."""
+    marked = next((r["source"] for r in rows if r.get("decision_role") == "primary"), None)
+    if marked:
+        return marked
     order = list(source_order or dict.fromkeys(r["source"] for r in rows))
-    rank = {s: i for i, s in enumerate(order)}
-    best: dict[str, dict] = {}
-    for r in rows:
-        if r.get("trend_label") not in CANDIDATE_LABELS:
-            continue
-        cur = best.get(r["label"])
-        if cur is None or rank.get(r["source"], len(order)) < rank.get(cur["source"], len(order)):
-            best[r["label"]] = r
-    return sorted(best.values(), key=lambda r: (_LABEL_ORDER.index(r["trend_label"]), -abs(r.get("pct_change") or 0)))
+    return order[0] if order else None
+
+
+def candidates(rows: list[dict], source_order: list[str] | None = None) -> list[dict]:
+    """Modelin seçebileceği terim-kaynak çiftleri (Python belirler): yalnızca ANA KAYNAĞIN aday etiketli satırları.
+
+    Devir listesi madde 1: Türkiye kararı yalnızca ana kaynaktan çıkar. Ana kaynak "belirgin değişim yok" diyorsa ya
+    da verisi yetersizse, başka bir kaynağın (ör. İngilizce Vikipedi) artışı o terimi aday yapmaz; diğer kaynaklar
+    yalnızca bağlamdır. (v0.3.2'de terimin adayı, aday etiketi taşıyan en öncelikli kaynaktan seçiliyordu.)
+    """
+    prim = primary_source(rows, source_order)
+    c = [r for r in rows if r["source"] == prim and r.get("trend_label") in CANDIDATE_LABELS]
+    return sorted(c, key=lambda r: (_LABEL_ORDER.index(r["trend_label"]), -abs(r.get("pct_change") or 0)))
 
 
 def evidence_line(r: dict, names: dict) -> str:
@@ -323,10 +327,12 @@ def build_user_prompt(rows: list[dict], context: dict) -> str:
         "KAYNAKLAR:",
         *[f"- {v['display']}: {v['description']}" for v in context["sources"].values()],
         "",
-        "ADAY LİSTESİ (one_cikanlar yalnızca bunlardan seçilir; her terim için tek aday):",
+        f"ADAY LİSTESİ (one_cikanlar yalnızca bunlardan seçilir; her terim için tek aday; Türkiye kararı yalnızca "
+        f"{names.get(primary_source(rows, list(names)) or '', 'ana kaynak')} verisinden çıkar):",
         "\n".join(candidate_line(r, names) for r in cands) or "- (aday yok)",
         "",
-        "DİĞER SONUÇLAR (aday değil, öne çıkan sayılmaz; yalnızca bağlam):",
+        "DİĞER SONUÇLAR (aday değil, öne çıkan sayılmaz; yalnızca bağlam. Başka kaynaktaki artış, ana kaynakta "
+        "değişim olmayan ya da verisi yetersiz bir terimi Türkiye için öne çıkarmaz):",
         "\n".join(f"- {r['label']} | {names.get(r['source'], r['source'])} | "
                   f"{TREND_TR.get(r.get('trend_label'), '-')}" for r in other) or "- (yok)",
         "",

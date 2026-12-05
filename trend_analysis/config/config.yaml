@@ -44,6 +44,14 @@ analysis:
   # Gürültü testi: yüzde eşiğini aşan bir değişim, günden güne olağan dalgalanmadan da ayırt edilebilmeli
   # (Welch t; |t| bu değerin altındaysa "belirgin değişim yok"). 0 = kapalı.
   min_t_stat: 2.0
+  # Pazar kararı (Türkiye) yalnızca bu kaynaktan çıkar. Diğer kaynaklar bağlamdır: ana kaynak yatay ya da yetersizken
+  # onların artışı Türkiye kararı yerine geçmez (devir listesi madde 1). analysis.json -> "decisions".
+  primary_source: google_trends
+  source_scope:
+    google_trends: TR         # Google aramaları, Türkiye (geo=TR)
+    wikimedia: tr-dil         # Türkçe Vikipedi okuyucuları (dil temelli; pazar ölçümü değil)
+    wikimedia_en: global      # İngilizce Vikipedi, dünya geneli
+    gdelt: global
   # Karşılaştırma dönemi ortalaması bu değerin altındaysa "düşük hacim" uyarısı verilir (kaynak birimiyle).
   low_volume:
     google_trends: 5     # 0-100 göreli ilgi (ortalama bunun altındaysa Google "yetersiz veri" sınırında)

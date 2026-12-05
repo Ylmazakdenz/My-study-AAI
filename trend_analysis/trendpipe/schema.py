@@ -83,6 +83,9 @@ class AnalysisCfg(_Strict):
     min_norm_ratio: float = Field(0.2, ge=0, le=1)
     zero_is_missing: list[str] = []
     low_volume: dict[str, float] = {}
+    # Pazar kararını veren kaynak (boşsa config'teki ilk kaynak) ve kaynakların pazar kapsamı (ör. TR, global)
+    primary_source: str | None = None
+    source_scope: dict[str, str] = {}
 
 
 class SourceCfg(BaseModel):

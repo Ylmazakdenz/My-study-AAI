@@ -97,10 +97,13 @@ Düşük hacim, hesaplanamadı ve veri yok durumları etiket olarak aynen geçer
 
 ## 5. Model yorumu
 
-1. Python, **aday listesini**, kanıtları ve sınırları hazırlar. Aday = güvenilir sinyali olan terim-kaynak çifti;
-   **her terim için tek aday** vardır: terim birden çok kaynakta aday etiketi taşıyorsa config'teki kaynak sırasına
-   göre önceliği en yüksek olan (Türkiye pazarı için Google Trends) seçilir, diğer kaynakların sonuçları bağlam
-   olarak verilir. Her adayın ürün önerisi tonu (`ÖNERİ`) etikete göre Python'da belirlenir.
+1. Python, **aday listesini**, kanıtları ve sınırları hazırlar. **Pazar (Türkiye) kararı yalnızca ana kaynaktan
+   çıkar** (`analysis.primary_source`, şu an Google Trends TR). Aday = ana kaynağın artış ya da düşüş etiketi
+   taşıyan satırı; terim başına en fazla bir aday. Ana kaynak "belirgin değişim yok" diyorsa bu bir karardır ve
+   başka kaynaktaki artış onun yerine geçmez; ana kaynağın verisi yetersizse ya da hiç yoksa diğer kaynaklar
+   otomatik olarak yerine konmaz, terim için karar verilmez. Diğer kaynaklar (Türkçe Vikipedi: dil temelli,
+   İngilizce Vikipedi: dünya geneli) yalnızca bağlamdır; ana kaynakla ters yönde olanlar `conflict` olarak işaretlenir
+   (`analysis.json` → `decisions`). Her adayın ürün önerisi tonu (`ÖNERİ`) etikete göre Python'da belirlenir.
 2. Model (Ollama), bir **JSON şemasına** uyan yanıtla görev belgesindeki dört soruyu yanıtlar: öne çıkanlar + neden
    (1), destekleyen ölçüm ve dönem — `dayanak` (2), ürün seçimine katkı (3), söyleyemediklerimiz (4); ayrıca kısa özet.
 3. Yanıt denetlenir (`trendpipe/checks.py`):

@@ -36,7 +36,21 @@ ajanlar (ürün eşleştirme, içerik) bu dosyaları girdi olarak kullanır; ala
 
 ## analysis.json / analysis.csv — hesaplanan sonuçlar
 
-`analysis.json` = `{run_id, created_at, window, analysis_settings, rows[]}`. Her satır bir terim × kaynak:
+`analysis.json` = `{run_id, created_at, window, analysis_settings, decisions[], rows[]}`.
+
+`decisions[]` — terim başına pazar kararı (yalnızca ana kaynaktan; bkz. [yontem.md](yontem.md#5-model-yorumu)):
+
+| Alan | Anlamı |
+|---|---|
+| `term_id`, `label`, `query` | Terim, görünen ad ve kararın dayandığı **gerçek sorgu** (ör. Palto → `kaşe kaban`) |
+| `decision_source`, `market_scope` | Kararı veren kaynak ve kapsamı (ör. `google_trends`, `TR`) |
+| `decision_status` | `signal` (artış/düşüş), `no_change` (yatay, bu da bir karar), `primary_insufficient` (ana kaynakta veri yetersiz), `primary_missing` (ana kaynak veri vermedi) |
+| `trend_label` | Kararın etiketi; karar yoksa `null` |
+| `usable` | Ürün kararında kullanılabilir mi (`signal` ise `true`) |
+| `weakened`, `reasons[]` | Karar yok ya da kaynaklar çelişiyor; nedenleri |
+| `context[]` | Diğer kaynaklar: `source`, `market_scope`, `trend_label`, `conflict` (ana kaynakla ters yönde mi) |
+
+`rows[]` — her satır bir terim × kaynak:
 
 | Alan | Anlamı |
 |---|---|
@@ -49,11 +63,13 @@ ajanlar (ürün eşleştirme, içerik) bu dosyaları girdi olarak kullanır; ala
 | `baseline_coverage`, `recent_coverage`, `source_gap_days`, `low_volume` | Veri yeterliliği |
 | `yoy_*` | Yıllık karşılaştırma: `yoy_ly_mean`, `yoy_recent_mean`, `yoy_pct_change`, `yoy_t_stat`, `yoy_direction`, `yoy_signal`, `yoy_granularity` |
 | `trend_label` | Birleşik etiket (bkz. [yontem.md](yontem.md#4-etiket-trend_label)) |
+| `market_scope`, `decision_role` | Kaynağın pazar kapsamı (`TR`, `tr-dil`, `global`) ve rolü (`primary` = karar verir, `context` = bağlam) |
 | `notes[]` | İnsan okunur açıklamalar (eksik gün, oranlama, gürültü testi…) |
 
 ## interpretation.json / interpretation.md — model yorumu
 
-`interpretation.json`: `model`, `temperature`, `environment`, `review` (denetim sonucu ve sorunlar),
+`interpretation.json`: `model`, `temperature`, `status` (`accepted` = tüm denetimlerden geçti, `rejected` = geçmedi;
+sonraki aşama yalnızca `accepted` yorumu kullanır), `environment`, `review` (denetim sonucu ve sorunlar; `schema_ok`),
 `chosen_attempt`, `response` (modelin JSON yanıtı: `ozet`, `one_cikanlar[]` = `terim`, `kaynak`, `neden_onemli`,
 `dayanak`; `urun_katkisi[]`; `soyleyemediklerimiz[]`), `attempts[]` (her denemenin ham yanıtı ve denetimi), `prompt`.
 `interpretation.md`: Python'un oluşturduğu rapor (özet, 4 bölüm, sistem notları, tüm sonuçlar tablosu).

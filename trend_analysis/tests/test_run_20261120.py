@@ -34,12 +34,13 @@ def _issues(data) -> str:
     return " | ".join(review(data, ROWS, NAMES, W)["issues"])
 
 
-def test_one_candidate_per_term_from_highest_priority_source():
+def test_candidates_come_only_from_primary_source():
+    """Devir listesi madde 1: Hırka ve Kot pantolon Türkiye'de (Google Trends) yatay; İngilizce Vikipedi'deki
+    hareket onları Türkiye adayı yapmaz. (v0.3.2'de ikisi de İngilizce Vikipedi üzerinden adaydı.)"""
     c = candidates(ROWS, list(NAMES))
     by_term = {r["label"]: r["source"] for r in c}
-    assert len(c) == len(by_term) == 6
-    assert by_term["Palto"] == by_term["Kazak"] == by_term["Bot / Çizme"] == "google_trends"
-    assert by_term["Hırka"] == by_term["Kot pantolon"] == "wikimedia_en"   # Google Trends'te değişim yok
+    assert set(by_term) == {"Palto", "Kazak", "Bot / Çizme", "Trençkot"}
+    assert set(by_term.values()) == {"google_trends"}
 
 
 def test_real_answer_problems_are_caught():
@@ -61,15 +62,12 @@ def test_correct_answer_for_this_run_passes():
              "neden_onemli": "Yakın dönemde arttı ve geçen yılın aynı döneminden yüksek."},
             {"terim": "Bot / Çizme", "kaynak": "Google Trends", "dayanak": D,
              "neden_onemli": "Yakın dönemde belirgin değişim yok ama geçen yılın aynı döneminden yüksek."},
-            {"terim": "Hırka", "kaynak": "İngilizce Vikipedi", "dayanak": D,
-             "neden_onemli": "Yakın dönemde arttı, geçen yılla benzer düzeyde; her yıl görülen mevsimsel artış."},
             {"terim": "Trençkot", "kaynak": "Google Trends", "dayanak": D,
              "neden_onemli": "Yakın dönemde azaldı, geçen yılla benzer düzeyde; mevsimsel düşüş."}],
         "urun_katkisi": [
             {"terim": "Palto", "oneri": "Öne çıkarmayı destekleyebilir; ilgi geçen yılın da üzerinde."},
             {"terim": "Kazak", "oneri": "Öne çıkarmayı destekleyebilir."},
             {"terim": "Bot / Çizme", "oneri": "İlgi izlenmeli; yakın dönemde artış yok."},
-            {"terim": "Hırka", "oneri": "Sezon ürünü olarak öne çıkarmayı destekleyebilir; mevsimsel bir artış."},
             {"terim": "Trençkot", "oneri": "Öne çıkarmak için erken; ilgi izlenmeli."}],
         "soyleyemediklerimiz": ["Veriler arama ilgisini ölçer; satın alma niyetini göstermez."]}
     rev = review(data, ROWS, NAMES, W)
@@ -104,7 +102,8 @@ def test_prompt_lists_each_term_once_with_python_suggestion():
            "sources": {k: {"display": v, "description": "x"} for k, v in NAMES.items()}}
     p = build_user_prompt(ROWS, ctx)
     cand = p.split("ADAY LİSTESİ")[1].split("DİĞER SONUÇLAR")[0]
-    assert cand.count("terim: Kazak ") == 1 and cand.count("ÖNERİ:") == 6
+    assert cand.count("terim: Kazak ") == 1 and cand.count("ÖNERİ:") == 4
+    assert "Hırka" not in cand and "Kot pantolon" not in cand                  # Türkiye'de yatay
     assert "YÖN: geçen yıldan yüksek" in cand                                   # Bot: son dönemde sabit
     assert "Kazak | İngilizce Vikipedi | mevsimsel artış" in p.split("DİĞER SONUÇLAR")[1]
 
@@ -128,7 +127,11 @@ def test_second_real_answer_v032():
     data = json.loads((FIX / "llama31_8b_run_20261120_v032_response.json").read_text(encoding="utf-8"))["data"]
     issues = _issues(data)
     assert "Kaynaklar birbiriyle karşılaştırılmış" not in issues
-    assert issues == ("'soyleyemediklerimiz' içinde birden çok sınır tek maddede birleştirilmiş; her sınır ayrı "
-                      "bir liste öğesi olmalı.")
+    assert "'soyleyemediklerimiz' içinde birden çok sınır tek maddede birleştirilmiş" in issues
+    # Madde 1'den sonra: bu yanıt Hırka'yı İngilizce Vikipedi üzerinden öne çıkarıyordu; artık reddediliyor.
+    assert "'Hırka / İngilizce Vikipedi' aday listesinde yok" in issues
     data["soyleyemediklerimiz"] = [x.strip() + "." for x in data["soyleyemediklerimiz"][0].split(". ") if x]
+    data["one_cikanlar"] = [i for i in data["one_cikanlar"] if i["kaynak"] == "Google Trends"]
+    kept = {i["terim"] for i in data["one_cikanlar"]}
+    data["urun_katkisi"] = [i for i in data["urun_katkisi"] if i["terim"] in kept]
     assert review(data, ROWS, NAMES, W)["ok"], _issues(data)

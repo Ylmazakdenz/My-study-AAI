@@ -126,3 +126,64 @@ def test_m3_uncorrectable_answer_is_saved_as_rejected(monkeypatch):
                         lambda *a, **k: {"content": json.dumps({**GOOD, "one_cikanlar": None}), "elapsed_sec": 1.0})
     out = interpret(ROWS, _ctx(), {"model": "m"})
     assert out["status"] == "rejected" and len(out["attempts"]) == 2
+
+
+# --- Madde 1: Türkiye kararı yalnızca ana kaynaktan; diğer kaynaklar bağlam --------------------------------------
+
+from trendpipe.analysis import Decision, Trend, term_decisions  # noqa: E402
+from trendpipe.prompts import candidates  # noqa: E402
+
+
+def _row(src, label, role, fetch="ok", scope=None):
+    return {"source": src, "term_id": "hirka", "label": "Hırka", "query": "hırka", "fetch_status": fetch,
+            "trend_label": label, "decision_role": role, "market_scope": scope or ("TR" if role == "primary"
+                                                                                  else "global")}
+
+
+def _decide(*rows):
+    (d,) = term_decisions(list(rows))
+    return d, candidates(list(rows))
+
+
+def test_m1_primary_flat_is_kept_and_other_rise_is_only_context():
+    d, c = _decide(_row("google_trends", Trend.NO_CHANGE, "primary"),
+                   _row("wikimedia_en", Trend.SEASONAL_UP, "context"))
+    assert d["decision_status"] == Decision.NO_CHANGE and d["trend_label"] == Trend.NO_CHANGE
+    assert d["decision_source"] == "google_trends" and d["market_scope"] == "TR"
+    assert d["usable"] is False and c == []                  # dünya geneli artış Türkiye adayı yapmadı
+    assert d["context"][0] == {"source": "wikimedia_en", "market_scope": "global",
+                               "trend_label": Trend.SEASONAL_UP, "conflict": True}
+
+
+def test_m1_primary_insufficient_is_not_replaced():
+    d, c = _decide(_row("google_trends", Trend.WEAK, "primary"), _row("wikimedia_en", Trend.ABOVE_SEASON_UP, "context"))
+    assert d["decision_status"] == Decision.PRIMARY_INSUFFICIENT and d["trend_label"] is None
+    assert d["weakened"] and not d["usable"] and c == [] and d["reasons"]
+
+
+def test_m1_primary_missing_is_not_replaced():
+    d, c = _decide(_row("google_trends", Trend.NO_DATA, "primary", fetch="rate_limited"),
+                   _row("wikimedia_en", Trend.ABOVE_SEASON_UP, "context"))
+    assert d["decision_status"] == Decision.PRIMARY_MISSING and d["weakened"] and c == []
+
+
+def test_m1_conflicting_sources_keep_primary_decision_but_flag_it():
+    d, c = _decide(_row("google_trends", Trend.ABOVE_SEASON_UP, "primary"),
+                   _row("wikimedia_en", Trend.SEASONAL_DOWN, "context"))
+    assert d["decision_status"] == Decision.SIGNAL and d["usable"] and d["weakened"]
+    assert d["context"][0]["conflict"] and [r["source"] for r in c] == ["google_trends"]
+
+
+def test_m1_real_sample_hirka_stays_flat_for_turkey(tmp_path):
+    """Tamamlanma ölçütü: Türkiye ana kaynağı geçerli ve yatayken İngilizce Vikipedi yükselişi Türkiye için
+    yükseliş kararı üretmiyor (20.11.2026 gerçek verisi)."""
+    run = _copy_sample(tmp_path)
+    assert cli.main(["analyze", "--run", str(run)]) == 0
+    a = json.loads((run / "analysis.json").read_text(encoding="utf-8"))
+    dec = {d["term_id"]: d for d in a["decisions"]}
+    assert dec["hirka"]["decision_status"] == Decision.NO_CHANGE and dec["hirka"]["usable"] is False
+    assert any(c["source"] == "wikimedia_en" and c["trend_label"] == Trend.SEASONAL_UP
+               for c in dec["hirka"]["context"])
+    assert dec["palto"]["usable"] and dec["palto"]["query"] == "kaşe kaban"
+    assert {d["decision_source"] for d in a["decisions"]} == {"google_trends"}
+    assert {r["source"] for r in candidates(a["rows"])} == {"google_trends"}

@@ -1,0 +1,272 @@
+{
+  "schema_version": "trend-handoff/1",
+  "run_id": "20261206-135539",
+  "fetched_at": "2026-12-06T10:59:19+00:00",
+  "analyzed_at": "2026-12-06T10:59:19+00:00",
+  "fetch_tool_version": "0.4.0",
+  "analysis_tool_version": "0.4.0",
+  "market": "TR",
+  "decision_source": "google_trends",
+  "status": "ready",
+  "status_reasons": [],
+  "periods": {
+    "baseline": [
+      "2026-10-10",
+      "2026-11-06"
+    ],
+    "recent": [
+      "2026-11-07",
+      "2026-12-04"
+    ],
+    "last_year": [
+      "2025-11-08",
+      "2025-12-05"
+    ]
+  },
+  "usage": "Ürün kararında yalnızca usable=true terimleri kullanın. status='failed' ise dosyayı kullanmayın. Model yorumu (interpretation.*) sayısal girdi değildir.",
+  "usable_terms": [
+    "trenckot",
+    "palto",
+    "kazak",
+    "bot"
+  ],
+  "terms": [
+    {
+      "term_id": "trenckot",
+      "label": "Trençkot",
+      "query": "trençkot",
+      "source": "google_trends",
+      "source_name": "Google Trends",
+      "market": "TR",
+      "decision_status": "signal",
+      "usable": true,
+      "weakened": false,
+      "trend_label": "mevsimsel_dusus",
+      "trend_label_text": "düşüş, geçen yılla benzer düzey",
+      "direction": "down",
+      "pop_change_pct": -38.7,
+      "yoy_change_pct": -11.9,
+      "data_quality": {
+        "fetch_status": "ok",
+        "baseline_coverage": 1.0,
+        "recent_coverage": 1.0,
+        "low_volume": false,
+        "yoy_available": true
+      },
+      "caveats": [],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "yillik_dusus",
+          "conflict": false
+        }
+      ]
+    },
+    {
+      "term_id": "palto",
+      "label": "Palto",
+      "query": "kaşe kaban",
+      "source": "google_trends",
+      "source_name": "Google Trends",
+      "market": "TR",
+      "decision_status": "signal",
+      "usable": true,
+      "weakened": false,
+      "trend_label": "sezon_ustu_artis",
+      "trend_label_text": "artış, geçen yıldan yüksek",
+      "direction": "up",
+      "pop_change_pct": 85.9,
+      "yoy_change_pct": 27.7,
+      "data_quality": {
+        "fetch_status": "ok",
+        "baseline_coverage": 1.0,
+        "recent_coverage": 1.0,
+        "low_volume": false,
+        "yoy_available": true
+      },
+      "caveats": [
+        "Kanıt yalnızca 'kaşe kaban' sorgusuna dayanır; bütün Palto çeşitlerine genellenmemeli."
+      ],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "mevsimsel_artis_gecen_yildan_zayif",
+          "conflict": false
+        }
+      ]
+    },
+    {
+      "term_id": "hirka",
+      "label": "Hırka",
+      "query": "hırka",
+      "source": "google_trends",
+      "source_name": "Google Trends",
+      "market": "TR",
+      "decision_status": "no_change",
+      "usable": false,
+      "weakened": true,
+      "trend_label": "degisim_yok",
+      "trend_label_text": "belirgin değişim yok",
+      "direction": "flat",
+      "pop_change_pct": -0.6,
+      "yoy_change_pct": 7.3,
+      "data_quality": {
+        "fetch_status": "ok",
+        "baseline_coverage": 1.0,
+        "recent_coverage": 1.0,
+        "low_volume": false,
+        "yoy_available": true
+      },
+      "caveats": [
+        "Başka bir kaynak ana kaynaktan farklı bir yön gösteriyor; karar yalnızca ana kaynağa dayanır."
+      ],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "sezon_ustu_artis",
+          "conflict": true
+        }
+      ]
+    },
+    {
+      "term_id": "kazak",
+      "label": "Kazak",
+      "query": "kazak",
+      "source": "google_trends",
+      "source_name": "Google Trends",
+      "market": "TR",
+      "decision_status": "signal",
+      "usable": true,
+      "weakened": false,
+      "trend_label": "mevsimsel_artis",
+      "trend_label_text": "artış, geçen yılla benzer düzey",
+      "direction": "up",
+      "pop_change_pct": 31.5,
+      "yoy_change_pct": 6.4,
+      "data_quality": {
+        "fetch_status": "ok",
+        "baseline_coverage": 1.0,
+        "recent_coverage": 1.0,
+        "low_volume": false,
+        "yoy_available": true
+      },
+      "caveats": [],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "mevsimsel_artis_gecen_yildan_zayif",
+          "conflict": false
+        }
+      ]
+    },
+    {
+      "term_id": "kot_pantolon",
+      "label": "Kot pantolon",
+      "query": "kot pantolon",
+      "source": "google_trends",
+      "source_name": "Google Trends",
+      "market": "TR",
+      "decision_status": "no_change",
+      "usable": false,
+      "weakened": true,
+      "trend_label": "degisim_yok",
+      "trend_label_text": "belirgin değişim yok",
+      "direction": "flat",
+      "pop_change_pct": 10.6,
+      "yoy_change_pct": 12.7,
+      "data_quality": {
+        "fetch_status": "ok",
+        "baseline_coverage": 1.0,
+        "recent_coverage": 1.0,
+        "low_volume": false,
+        "yoy_available": true
+      },
+      "caveats": [
+        "Başka bir kaynak ana kaynaktan farklı bir yön gösteriyor; karar yalnızca ana kaynağa dayanır."
+      ],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "yillik_dusus",
+          "conflict": true
+        }
+      ]
+    },
+    {
+      "term_id": "bot",
+      "label": "Bot / Çizme",
+      "query": "kadın bot",
+      "source": "google_trends",
+      "source_name": "Google Trends",
+      "market": "TR",
+      "decision_status": "signal",
+      "usable": true,
+      "weakened": true,
+      "trend_label": "sezon_ustu_artis",
+      "trend_label_text": "artış, geçen yıldan yüksek",
+      "direction": "up",
+      "pop_change_pct": 24.4,
+      "yoy_change_pct": 35.6,
+      "data_quality": {
+        "fetch_status": "ok",
+        "baseline_coverage": 1.0,
+        "recent_coverage": 1.0,
+        "low_volume": false,
+        "yoy_available": true
+      },
+      "caveats": [
+        "Başka bir kaynak ana kaynaktan farklı bir yön gösteriyor; karar yalnızca ana kaynağa dayanır.",
+        "Kanıt yalnızca 'kadın bot' sorgusuna dayanır; bütün Bot / Çizme çeşitlerine genellenmemeli."
+      ],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "yillik_dusus",
+          "conflict": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,14 @@
 # Örnek çalıştırmalar
 
-`--run latest` en yeni klasörü (20261120-212027) seçer; diğerlerini `--run <klasör>` ile verin. Örnekleri yeniden
+`--run latest` en yeni klasörü (20261206-135539) seçer; diğerlerini `--run <klasör>` ile verin. Örnekleri yeniden
 çalıştırırken önce `data/runs/`'a kopyalayın; aksi halde repodaki örnek dosyalar değişir.
 
-## 20261120-212027 (en yeni, önerilen — tam örnek)
+## 20261206-135539 (canlı çalıştırma kaydı — devir listesi madde 9)
+Yerel bilgisayarda (Mac, ev interneti) 06.12.2026'da v0.4.0 ile `trendpipe -v all` çalıştırıldı. **36/36 istek başarılı**, hiç 429 yok; veri ve analiz durumu `ready`, karar kaynağı Google Trends (Türkiye). Dönemler: önceki 10.10–06.11.2026, yakın 07.11–04.12.2026, geçen yıl 08.11–05.12.2025. Türkiye adayları: Palto (%+85,9, geçen yıla göre %+27,7), Bot / Çizme (%+24,4, %+35,6), Kazak (%+31,5, yıllık %+6,4 — geçen yılla benzer düzey), Trençkot (%−38,7); Hırka ve Kot pantolon belirgin değişim yok.
+
+`interpretation.md`: `llama3.1:8b` iki denemede de Kazak için "geçen yılın aynı döneminden yüksek" dedi; tutarlılık denetimi bunu yakaladı, yorum **`rejected`** (çıkış kodu 4). Bu kayıt, denetimin gerçek bir model hatasını durdurduğunu gösterdiği için olduğu gibi bırakıldı; sonraki aşama yalnız `handoff.json`'u kullanır (model yorumu girdi değildir). Regresyon testi: `tests/test_run_20261206.py`.
+
+## 20261120-212027 (önerilen — kabul edilmiş yorumlu tam örnek)
 Yerel bilgisayarda (Mac, ev interneti) 20.11.2026'da `trendpipe all` ile çekildi. **36/36 istek başarılı:** 3 kaynak
 (Google Trends — Türkiye, Türkçe ve İngilizce Vikipedi) × 6 terim × (ana seri + geçen yılın aynı dönemi). Dönemler:
 önceki 24.09–21.10.2026, yakın 22.10–18.11.2026, geçen yıl 23.10–19.11.2025. Google Trends'te 1 istek 429 aldı,
@@ -13,7 +18,7 @@ bekleyip tekrar denenince başarılı oldu. Vikipedi değerleri projenin günlü
 geçen yıldan yüksek; **Bot / Çizme** son dönemde sabit ama geçen yıldan %+65,3 yüksek; **Trençkot** %−40,4 düşüşte,
 geçen yılla benzer düzeyde.
 
-`interpretation.md`: `llama3.1:8b` yorumu (v0.3.3), tek denemede tutarlılık kontrolü ✅. Bu çalıştırmanın v0.3.0 ve
+`interpretation.md`: `llama3.1:8b` yorumu, 06.12.2026'da v0.4.0 kurallarıyla yeniden üretildi: tek denemede `accepted`, adaylar yalnız Google Trends (Palto, Kazak, Bot / Çizme, Trençkot). Bilinen zayıflık: model "söyleyemediklerimiz" bölümüne terim adlarını yazdı. Bu çalıştırmanın v0.3.0 ve
 v0.3.2 ile alınan önceki yorumlarında görülen sorunlar ve düzeltmeleri: [docs/kararlar.md](../../docs/kararlar.md)
 (K17); o yanıtlar `tests/fixtures/` altında regresyon testi olarak duruyor.
 

@@ -493,7 +493,8 @@ def term_decisions(rows: list[dict]) -> list[dict]:
         elif status == Decision.PRIMARY_INSUFFICIENT:
             reasons.append("Ana kaynakta veri yetersiz ya da hacim düşük; Türkiye kararı verilmedi.")
         if any(c["conflict"] for c in context):
-            reasons.append("Başka bir kaynak ana kaynakla ters yönde; karar yalnızca ana kaynağa dayanır.")
+            reasons.append("Başka bir kaynak ana kaynaktan farklı bir yön gösteriyor; karar yalnızca ana kaynağa "
+                           "dayanır.")
         ref = prim or rs[0]
         out.append({
             "term_id": tid, "label": ref["label"], "decision_source": prim["source"] if prim else None,

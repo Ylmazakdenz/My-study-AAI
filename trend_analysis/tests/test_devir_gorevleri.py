@@ -361,3 +361,57 @@ def test_m4_failed_analysis_skips_model(tmp_path, monkeypatch):
     assert cli.main(["interpret", "--config", str(CONFIG), "--run", str(run)]) == 4
     i = json.loads((run / "interpretation.json").read_text(encoding="utf-8"))
     assert i["status"] == "skipped" and "attempts" not in i
+
+
+# --- Madde 5: RAG / ürün eşleştirmeye devir dosyası ----------------------------------------------------------
+
+from trendpipe.handoff import SCHEMA_VERSION, handoff_ok  # noqa: E402
+
+_TERM_FIELDS = {"term_id": str, "label": str, "query": (str, type(None)), "source": (str, type(None)),
+                "market": (str, type(None)), "decision_status": str, "usable": bool, "weakened": bool,
+                "trend_label": (str, type(None)), "direction": (str, type(None)),
+                "pop_change_pct": (float, int, type(None)), "yoy_change_pct": (float, int, type(None)),
+                "data_quality": dict, "caveats": list, "context": list}
+
+
+def _handoff(tmp_path):
+    run = _copy_sample(tmp_path)
+    assert cli.main(["analyze", "--run", str(run)]) == 0
+    return json.loads((run / "handoff.json").read_text(encoding="utf-8"))
+
+
+def test_m5_handoff_is_self_describing(tmp_path):
+    """Tamamlanma ölçütü: dosya tek başına okunduğunda terimin kaynağı, pazarı, sorgusu ve kullanılabilirliği belli."""
+    h = _handoff(tmp_path)
+    assert h["schema_version"] == SCHEMA_VERSION and h["run_id"] == "20261120-212027" and handoff_ok(h)
+    assert h["market"] == "TR" and h["decision_source"] == "google_trends" and h["status"] == "ready"
+    assert h["periods"]["recent"] == ["2026-10-22", "2026-11-18"] and h["fetched_at"]
+    for t in h["terms"]:
+        for k, typ in _TERM_FIELDS.items():
+            assert isinstance(t[k], typ), (t["term_id"], k)
+    assert h["usable_terms"] == [t["term_id"] for t in h["terms"] if t["usable"]]
+
+
+def test_m5_real_query_and_turkey_decision_are_kept(tmp_path):
+    t = {x["term_id"]: x for x in _handoff(tmp_path)["terms"]}
+    assert t["palto"]["query"] == "kaşe kaban" and t["bot"]["query"] == "kadın bot"
+    assert any("kaşe kaban" in c and "genellenmemeli" in c for c in t["palto"]["caveats"])
+    assert t["palto"]["usable"] and t["palto"]["direction"] == "up" and t["palto"]["pop_change_pct"] == 72.1
+    assert t["hirka"]["usable"] is False and t["hirka"]["decision_status"] == "no_change"     # Türkiye'de yatay
+    assert t["trenckot"]["usable"] and t["trenckot"]["direction"] == "down"                    # kanıt, öneri değil
+    assert {c["market_scope"] for c in t["hirka"]["context"]} == {"tr-dil", "global"}
+
+
+def test_m5_handoff_never_reads_model_text(tmp_path):
+    h = _handoff(tmp_path)
+    text = json.dumps(h, ensure_ascii=False)
+    assert "ozet" not in text and "neden_onemli" not in text and "interpretation." in h["usage"]
+
+
+def test_m5_failed_run_handoff_is_marked_unusable(tmp_path):
+    run = tmp_path / "20261118-231912"
+    shutil.copytree(SAMPLE.parent / run.name, run)                       # Google Trends yok
+    assert cli.main(["analyze", "--run", str(run)]) == 0
+    h = json.loads((run / "handoff.json").read_text(encoding="utf-8"))
+    assert h["status"] == "failed" and not handoff_ok(h) and h["usable_terms"] == []
+    assert all(t["decision_status"] == "primary_missing" for t in h["terms"])

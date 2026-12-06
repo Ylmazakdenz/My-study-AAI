@@ -1,6 +1,10 @@
 {
   "run_id": "20261120-212027",
-  "created_at": "2026-11-20T18:56:29+00:00",
+  "created_at": "2026-12-06T10:40:31+00:00",
+  "status": "ready",
+  "status_reasons": [],
+  "primary_source": "google_trends",
+  "primary_source_errors": [],
   "window": {
     "baseline_start": "2026-09-24",
     "baseline_end": "2026-10-21",
@@ -28,8 +32,179 @@
       "wikimedia": 20.0,
       "wikimedia_en": 100.0,
       "gdelt": 3.0
+    },
+    "primary_source": "google_trends",
+    "source_scope": {
+      "google_trends": "TR",
+      "wikimedia": "tr-dil",
+      "wikimedia_en": "global",
+      "gdelt": "global"
     }
   },
+  "decisions": [
+    {
+      "term_id": "trenckot",
+      "label": "Trençkot",
+      "decision_source": "google_trends",
+      "market_scope": "TR",
+      "query": "trençkot",
+      "decision_status": "signal",
+      "trend_label": "mevsimsel_dusus",
+      "usable": true,
+      "weakened": false,
+      "reasons": [],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "degisim_yok",
+          "conflict": false
+        }
+      ]
+    },
+    {
+      "term_id": "palto",
+      "label": "Palto",
+      "decision_source": "google_trends",
+      "market_scope": "TR",
+      "query": "kaşe kaban",
+      "decision_status": "signal",
+      "trend_label": "sezon_ustu_artis",
+      "usable": true,
+      "weakened": false,
+      "reasons": [],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "mevsimsel_artis",
+          "conflict": false
+        }
+      ]
+    },
+    {
+      "term_id": "hirka",
+      "label": "Hırka",
+      "decision_source": "google_trends",
+      "market_scope": "TR",
+      "query": "hırka",
+      "decision_status": "no_change",
+      "trend_label": "degisim_yok",
+      "usable": false,
+      "weakened": true,
+      "reasons": [
+        "Başka bir kaynak ana kaynaktan farklı bir yön gösteriyor; karar yalnızca ana kaynağa dayanır."
+      ],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "mevsimsel_artis",
+          "conflict": true
+        }
+      ]
+    },
+    {
+      "term_id": "kazak",
+      "label": "Kazak",
+      "decision_source": "google_trends",
+      "market_scope": "TR",
+      "query": "kazak",
+      "decision_status": "signal",
+      "trend_label": "sezon_ustu_artis",
+      "usable": true,
+      "weakened": false,
+      "reasons": [],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "mevsimsel_artis",
+          "conflict": false
+        }
+      ]
+    },
+    {
+      "term_id": "kot_pantolon",
+      "label": "Kot pantolon",
+      "decision_source": "google_trends",
+      "market_scope": "TR",
+      "query": "kot pantolon",
+      "decision_status": "no_change",
+      "trend_label": "degisim_yok",
+      "usable": false,
+      "weakened": true,
+      "reasons": [
+        "Başka bir kaynak ana kaynaktan farklı bir yön gösteriyor; karar yalnızca ana kaynağa dayanır."
+      ],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "yillik_dusus",
+          "conflict": true
+        }
+      ]
+    },
+    {
+      "term_id": "bot",
+      "label": "Bot / Çizme",
+      "decision_source": "google_trends",
+      "market_scope": "TR",
+      "query": "kadın bot",
+      "decision_status": "signal",
+      "trend_label": "yillik_artis",
+      "usable": true,
+      "weakened": true,
+      "reasons": [
+        "Başka bir kaynak ana kaynaktan farklı bir yön gösteriyor; karar yalnızca ana kaynağa dayanır."
+      ],
+      "context": [
+        {
+          "source": "wikimedia",
+          "market_scope": "tr-dil",
+          "trend_label": "dusuk_hacim",
+          "conflict": false
+        },
+        {
+          "source": "wikimedia_en",
+          "market_scope": "global",
+          "trend_label": "yillik_dusus",
+          "conflict": true
+        }
+      ]
+    }
+  ],
   "rows": [
     {
       "source": "google_trends",
@@ -75,6 +250,8 @@
       "signal": "strong_down",
       "yoy_signal": "flat",
       "trend_label": "mevsimsel_dusus",
+      "market_scope": "TR",
+      "decision_role": "primary",
       "rank_in_source": 6
     },
     {
@@ -124,6 +301,8 @@
       "signal": "strong_up",
       "yoy_signal": "strong_up",
       "trend_label": "sezon_ustu_artis",
+      "market_scope": "TR",
+      "decision_role": "primary",
       "rank_in_source": 1
     },
     {
@@ -170,6 +349,8 @@
       "signal": "flat",
       "yoy_signal": "flat",
       "trend_label": "degisim_yok",
+      "market_scope": "TR",
+      "decision_role": "primary",
       "rank_in_source": 5
     },
     {
@@ -216,6 +397,8 @@
       "signal": "strong_up",
       "yoy_signal": "strong_up",
       "trend_label": "sezon_ustu_artis",
+      "market_scope": "TR",
+      "decision_role": "primary",
       "rank_in_source": 2
     },
     {
@@ -262,6 +445,8 @@
       "signal": "flat",
       "yoy_signal": "flat",
       "trend_label": "degisim_yok",
+      "market_scope": "TR",
+      "decision_role": "primary",
       "rank_in_source": 4
     },
     {
@@ -310,6 +495,8 @@
       "signal": "flat",
       "yoy_signal": "strong_up",
       "trend_label": "yillik_artis",
+      "market_scope": "TR",
+      "decision_role": "primary",
       "rank_in_source": 3
     },
     {
@@ -360,6 +547,8 @@
       "signal": "weak",
       "yoy_signal": "weak",
       "trend_label": "dusuk_hacim",
+      "market_scope": "tr-dil",
+      "decision_role": "context",
       "rank_in_source": 5
     },
     {
@@ -410,6 +599,8 @@
       "signal": "weak",
       "yoy_signal": "weak",
       "trend_label": "dusuk_hacim",
+      "market_scope": "tr-dil",
+      "decision_role": "context",
       "rank_in_source": 4
     },
     {
@@ -461,6 +652,8 @@
       "signal": "weak",
       "yoy_signal": "weak",
       "trend_label": "dusuk_hacim",
+      "market_scope": "tr-dil",
+      "decision_role": "context",
       "rank_in_source": 6
     },
     {
@@ -513,6 +706,8 @@
       "signal": "weak",
       "yoy_signal": "weak",
       "trend_label": "dusuk_hacim",
+      "market_scope": "tr-dil",
+      "decision_role": "context",
       "rank_in_source": 1
     },
     {
@@ -563,6 +758,8 @@
       "signal": "weak",
       "yoy_signal": "weak",
       "trend_label": "dusuk_hacim",
+      "market_scope": "tr-dil",
+      "decision_role": "context",
       "rank_in_source": 3
     },
     {
@@ -613,6 +810,8 @@
       "signal": "weak",
       "yoy_signal": "weak",
       "trend_label": "dusuk_hacim",
+      "market_scope": "tr-dil",
+      "decision_role": "context",
       "rank_in_source": 2
     },
     {
@@ -662,6 +861,8 @@
       "signal": "flat",
       "yoy_signal": "flat",
       "trend_label": "degisim_yok",
+      "market_scope": "global",
+      "decision_role": "context",
       "rank_in_source": 4
     },
     {
@@ -711,6 +912,8 @@
       "signal": "strong_up",
       "yoy_signal": "flat",
       "trend_label": "mevsimsel_artis",
+      "market_scope": "global",
+      "decision_role": "context",
       "rank_in_source": 3
     },
     {
@@ -760,6 +963,8 @@
       "signal": "strong_up",
       "yoy_signal": "flat",
       "trend_label": "mevsimsel_artis",
+      "market_scope": "global",
+      "decision_role": "context",
       "rank_in_source": 1
     },
     {
@@ -809,6 +1014,8 @@
       "signal": "strong_up",
       "yoy_signal": "flat",
       "trend_label": "mevsimsel_artis",
+      "market_scope": "global",
+      "decision_role": "context",
       "rank_in_source": 2
     },
     {
@@ -858,6 +1065,8 @@
       "signal": "flat",
       "yoy_signal": "strong_down",
       "trend_label": "yillik_dusus",
+      "market_scope": "global",
+      "decision_role": "context",
       "rank_in_source": 6
     },
     {
@@ -907,6 +1116,8 @@
       "signal": "flat",
       "yoy_signal": "strong_down",
       "trend_label": "yillik_dusus",
+      "market_scope": "global",
+      "decision_role": "context",
       "rank_in_source": 5
     }
   ]

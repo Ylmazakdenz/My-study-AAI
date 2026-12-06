@@ -135,4 +135,9 @@ def analyze_dir(run_dir: Path, analysis_cfg: dict) -> list[dict]:
                                            "window": manifest["window"], "analysis_settings": analysis_cfg,
                                            "decisions": decisions, "rows": rows})
     write_csv(run_dir / "analysis.csv", flatten_for_csv(rows), ANALYSIS_FIELDS)
+    # Ürün eşleştirmeye devir dosyası (madde 5): analysis.json'dan türetilir, yeni hesap yapmaz.
+    from .handoff import build_handoff
+    from .prompts import display_name
+    names = {k: display_name(k, v) for k, v in (manifest.get("sources") or {}).items()}
+    write_json(run_dir / "handoff.json", build_handoff(manifest, read_json(run_dir / "analysis.json"), names))
     return rows

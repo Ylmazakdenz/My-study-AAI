@@ -69,6 +69,41 @@ kaynağın veri vermediği istekler (`term_id`, `series`, `status`, `error`). So
 | `market_scope`, `decision_role` | Kaynağın pazar kapsamı (`TR`, `tr-dil`, `global`) ve rolü (`primary` = karar verir, `context` = bağlam) |
 | `notes[]` | İnsan okunur açıklamalar (eksik gün, oranlama, gürültü testi…) |
 
+## handoff.json — ürün eşleştirmeye (RAG) devir dosyası
+
+`analyze` her çalıştırmada yazar; `analysis.json`'dan türetilir, yeni hesap yapmaz. **Ürün eşleştirme yalnızca bu
+dosyayı okur; model yorumu (`interpretation.*`) sayısal girdi değildir.** Şema sürümü `trend-handoff/1`; yalnızca
+uyumsuz değişiklikte (alan silme, ad ya da tür değişikliği) artırılır. Okuyan taraf bilmediği alanları yok saymalı.
+Alanlar Hilal ile birlikte doğrulanacak (devir listesi madde 5).
+
+| Alan | Tür | Anlamı |
+|---|---|---|
+| `schema_version`, `run_id` | metin | Biçim sürümü ve çalıştırma kimliği |
+| `fetched_at`, `analyzed_at` | ISO zaman (UTC) | Verinin çekildiği ve analizin yapıldığı an |
+| `fetch_tool_version`, `analysis_tool_version` | metin | trendpipe sürümleri |
+| `market`, `decision_source` | metin | Kararın pazarı (`TR`) ve kaynağı (`google_trends`) |
+| `status`, `status_reasons[]` | metin | `ready` / `degraded` / `failed`; `failed` ise dosya kullanılmaz |
+| `periods` | `{baseline, recent, last_year}` → `[başlangıç, bitiş]` | Karşılaştırılan dönemler; yıllık yoksa `last_year: null` |
+| `usable_terms[]` | metin listesi | Ürün kararında kullanılabilecek `term_id`'ler |
+| `terms[]` | liste | Terim başına kayıt (aşağıda) |
+
+`terms[]` öğesi:
+
+| Alan | Tür | Anlamı |
+|---|---|---|
+| `term_id`, `label` | metin | Eşleştirme anahtarı ve görünen ad |
+| `query` | metin / null | **Gerçek sorgu** (Palto → `kaşe kaban`, Bot / Çizme → `kadın bot`). Kanıt yalnızca bu sorguya dayanır |
+| `source`, `source_name`, `market` | metin / null | Kararı veren kaynak ve pazarı |
+| `decision_status` | metin | `signal`, `no_change`, `primary_insufficient`, `primary_missing` |
+| `usable` | bool | Ürün kararında kullanılabilir mi (`signal`) |
+| `direction` | `up` / `down` / `flat` / null | İlginin yönü. `usable` ve `down` birlikte olabilir: kanıttır, öne çıkarma önerisi değildir |
+| `weakened` | bool | Karar yok ya da başka kaynak farklı yön gösteriyor |
+| `trend_label`, `trend_label_text` | metin / null | Etiket kimliği ve görünen adı |
+| `pop_change_pct`, `yoy_change_pct` | sayı / null | Dönemsel ve yıllık % değişim (ana kaynak) |
+| `data_quality` | nesne | `fetch_status`, `baseline_coverage`, `recent_coverage` (0–1), `low_volume`, `yoy_available` |
+| `caveats[]` | metin listesi | Çekinceler: sorgu kapsamı, düşük hacim, eksik veri, çelişki |
+| `context[]` | liste | Diğer kaynaklar (`source`, `market_scope`, `trend_label`, `conflict`); karar vermez |
+
 ## interpretation.json / interpretation.md — model yorumu
 
 `interpretation.json`: `model`, `temperature`, `status` (`accepted` = tüm denetimlerden geçti, `rejected` = geçmedi,

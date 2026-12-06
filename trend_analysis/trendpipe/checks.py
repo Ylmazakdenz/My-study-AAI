@@ -12,7 +12,17 @@ import re
 
 from .prompts import DOWN_LABELS, TREND_TR, candidates
 
-_PCT = re.compile(r"([-+−]?\d+(?:[.,]\d+)?)\s*%|%\s*([-+−]?\d+(?:[.,]\d+)?)")
+# Yüzde biçimleri: "72,1%", "%72,1", "%-40,4" ve işaretin '%'den önce yazıldığı "+%85,9" / "-%40,4" (model bu biçimi
+# de kullanıyor; 06.12 ölçümünde işaret ters çevrilmiş "+%" değerleri denetimden kaçıyordu).
+_PCT = re.compile(r"([-+−]?\d+(?:[.,]\d+)?)\s*%|([-+−]?)%\s*([-+−]?\d+(?:[.,]\d+)?)")
+
+
+def pct_raw(m: re.Match) -> str:
+    """_PCT eşleşmesinden işaretli sayı metni ("+%85,9" -> "+85,9")."""
+    if m.group(1):
+        return m.group(1)
+    num = m.group(3)
+    return (m.group(2) + num) if m.group(2) and num[0] not in "+-−" else num
 
 
 def check_numbers(text: str, rows: list[dict], tol: float = 1.0) -> dict:
@@ -29,7 +39,7 @@ def check_numbers(text: str, rows: list[dict], tol: float = 1.0) -> dict:
             allowed.append(abs(v * 100) if key.endswith("coverage") else abs(v))
     found, unmatched = [], []
     for m in _PCT.finditer(text):
-        raw = (m.group(1) or m.group(2)).replace(",", ".").replace("−", "-")
+        raw = pct_raw(m).replace(",", ".").replace("−", "-")
         try:
             val = abs(float(raw))
         except ValueError:
@@ -228,7 +238,7 @@ def item_number_issues(text: str, row: dict, rows: list[dict], names: dict, tol:
     for clause in _CLAUSE.split(text or ""):
         if not clause:
             continue
-        found = [(m.group(1) or m.group(2), m.start(), m.end(), None) for m in _PCT.finditer(clause)]
+        found = [(pct_raw(m), m.start(), m.end(), None) for m in _PCT.finditer(clause)]
         found += [(m.group(2), m.start(2), m.end(2), "pop" if m.group(1).lower() != "yıllık" else "yoy")
                   for m in _BARE.finditer(clause)]
         for raw, start, end, forced in found:
@@ -266,6 +276,37 @@ def item_number_issues(text: str, row: dict, rows: list[dict], names: dict, tol:
             else:
                 issues.append(f"'{term}' için yazılan {shown} bu kaydın hesaplanan değerleriyle uyuşmuyor.")
     return issues
+
+
+# "belirgin artış yok", "artış görülmedi", "düşüş beklenmiyor" gibi olumsuzlanmış yön ifadeleri iddia sayılmaz.
+_DIR_NEGATED = re.compile(r"(?:artış|düşüş|değişim|yükseliş|azalış)\w*\s+(?:yok|görülmedi|olmadı|beklenmiyor|"
+                          r"gözlenmedi)|(?:belirgin|anlamlı)\s+(?:bir\s+)?(?:artış|düşüş|değişim)\w*\s+yok", re.I)
+
+
+def item_direction_issues(text: str, row: dict) -> list[str]:
+    """Öne çıkan öğesinin metnindeki yön iddiaları YALNIZCA o öğenin kaydıyla (aday satırı) karşılaştırılır.
+
+    06.12 ölçümünde iki açık bulundu: (1) terim adı geçmeyen cümle parçası ("…; ilgi geçen yılın aynı döneminden
+    yüksek") hiç denetlenmiyordu; (2) yön, terimin herhangi bir kaynağında varsa kabul ediliyordu (Palto Türkiye'de
+    artarken Türkçe Vikipedi'deki düşüş "azaldı" iddiasını geçiriyordu). Öğe tek bir kayda aittir; ölçüt o kayıttır.
+    """
+    term = row["label"]
+    pop_dir, yoy_dir = row.get("direction"), row.get("yoy_direction")
+    issues: list[str] = []
+    for clause in _CLAUSE.split(text or ""):
+        if not clause or _DIR_NEGATED.search(clause):
+            continue
+        m = _YOY_PHRASE.search(clause)
+        pop_text, yoy_text = (clause[:m.start()], clause[m.start():]) if m else (clause, "")
+        if yoy_text and yoy_dir:
+            for regex, d, word in ((_YOY_UP, "up", "geçen yıldan yüksek"), (_YOY_DOWN, "down", "geçen yıldan düşük")):
+                if regex.search(yoy_text) and d != yoy_dir:
+                    issues.append(f"'{term}' için '{word}' iddiası var ama bu kaydın yıllık yönü '{yoy_dir}'.")
+        if pop_dir and _YOY_PHRASE.search(pop_text) is None:
+            for regex, d, word in ((_UP, "up", "artış"), (_DOWN, "down", "düşüş")):
+                if regex.search(pop_text) and d != pop_dir:
+                    issues.append(f"'{term}' için {word} iddiası var ama bu kaydın dönemsel yönü '{pop_dir}'.")
+    return list(dict.fromkeys(issues))
 
 
 def check_output(text: str, rows: list[dict]) -> dict:
@@ -363,6 +404,7 @@ def validate_structured(data, rows: list[dict], names: dict) -> list[str]:
                                           {chosen[term]}, rows, sources)
             row = cand_row[term]
             issues += item_number_issues(f"{item['neden_onemli']}; {item['dayanak']}", row, rows, names)
+            issues += item_direction_issues(item["neden_onemli"], row)
     if not allowed and data["one_cikanlar"]:
         issues.append("Aday listesi boş olduğu halde öne çıkan terim yazılmış.")
     seen: set[str] = set()

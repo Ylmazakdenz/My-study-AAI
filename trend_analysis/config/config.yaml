@@ -68,6 +68,14 @@ cache:
   ttl_hours: 24
   dir: "data/cache"
 
+# Öğrenme (ders hafızası): denetimin reddettiği hata türleri kaydedilir ve sonraki yorumlarda isteme ders olarak
+# eklenir (genel kural + o çalıştırmanın güncel verisinden somut uyarı). Hafıza yerel dosyadır, Git'e girmez.
+# Görmek: trendpipe lessons list · kayıtlı bir çalıştırmadan öğrenmek: trendpipe lessons learn --run <klasör>
+learning:
+  enabled: true
+  path: "data/lessons/lessons.json"
+  max_lessons: 4
+
 sources:
   # Her anahtar bir kaynak örneğidir; "type" kaynağın tipidir. Aynı tipten birden fazla örnek olabilir.
   google_trends:

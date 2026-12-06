@@ -68,6 +68,12 @@ def gdelt_body(start: date, values: list[int]) -> dict:
     return {"query_details": {"title": "x"}, "timeline": [{"series": "Article Count", "data": data}]}
 
 
+@pytest.fixture(autouse=True)
+def _isolated_lessons(tmp_path, monkeypatch):
+    """Ders hafızası her testte ayrı ve boş: testler repoya ya da birbirinin hafızasına yazmaz."""
+    monkeypatch.setenv("TRENDPIPE_LESSONS", str(tmp_path / "lessons.json"))
+
+
 @pytest.fixture
 def cfg():
     return {

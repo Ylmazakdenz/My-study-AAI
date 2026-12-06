@@ -88,6 +88,9 @@ trendpipe -v fetch                     # ayrıntılı log
 trendpipe all --refresh                # önbelleği yok say, her şeyi kaynaktan yeniden çek
 trendpipe clean --keep 10              # eski çalıştırmaları temizle (önce planı gösterir; silmek için --yes)
 trendpipe mcp --root .                 # ajan araçlarını MCP sunucusu olarak sun (stdio; docs/ajan_araclari.md)
+trendpipe eval checks                  # denetimin ölçümü: hata yakalama ve yanlış red oranı (ağ/model gerekmez)
+trendpipe eval model --lessons both    # model güvenilirliği; ders hafızası açık/kapalı karşılaştırması (Ollama)
+trendpipe lessons list                 # ders hafızası (öğrenme): listele / learn --run <klasör> / clear --yes
 ```
 
 Aynı veri (kaynak + ayarlar + sorgu + dönem) **24 saat** içinde kaynaktan tekrar çekilmez; önbellekten gelir ve
@@ -221,6 +224,7 @@ yanına Python'un hesabı, sonuna tüm sonuçların tablosu eklenir.
 | [docs/kararlar.md](docs/kararlar.md) | Alınan kararlar ve onları doğuran gerçek çalıştırma bulguları |
 | [docs/ciktilar.md](docs/ciktilar.md) | Çıktı dosyalarının alan alan açıklaması (sonraki ajanların girdisi) |
 | [docs/ajan_araclari.md](docs/ajan_araclari.md) | Ajan araçları ve MCP sunucusu: araçlar, kurallar, istemciye ekleme |
+| [docs/olcum_ve_ogrenme.md](docs/olcum_ve_ogrenme.md) | Denetim ölçümü (sonuçlar ve bulunan açıklar), ders hafızası, model güvenilirliği ölçümü |
 | [data/sample/README.md](data/sample/README.md) | Repodaki gerçek örnek çalıştırmalar |
 | [notebooks/colab_run.ipynb](notebooks/colab_run.ipynb) | Hocanın Colab + Ollama kurulumuyla alternatif çalıştırma |
 
@@ -230,13 +234,15 @@ Giriş noktası: `trendpipe` komutu (`trendpipe/cli.py` → `main`); `python -m 
 
 | Dosya / klasör | Ne işe yarar |
 |---|---|
-| `trendpipe/cli.py` | Komut satırı: `fetch`, `analyze`, `interpret`, `all`, `doctor`, `clean`, `mcp`; çıkış kodları |
+| `trendpipe/cli.py` | Komut satırı: `fetch`, `analyze`, `interpret`, `all`, `doctor`, `clean`, `mcp`, `eval`, `lessons`; çıkış kodları |
 | `trendpipe/pipeline.py` | Adımlar: veri çekme (`fetch_run`) ve analiz (`analyze_dir`); `analysis.json` ve `handoff.json` yazar |
 | `trendpipe/sources/` | Kaynak adaptörleri: `google_trends.py` (ana, Türkiye), `wikimedia.py` (Türkçe + İngilizce), `gdelt.py` (kapalı) |
 | `trendpipe/analysis.py` | Dönemsel ve yıllık karşılaştırma, etiketler, terim başına Türkiye kararı (`decisions`), çalıştırma durumları |
 | `trendpipe/handoff.py` | Ürün eşleştirmeye devir dosyası (`handoff.json`, şema `trend-handoff/1`) |
 | `trendpipe/tools.py` | Ajan araçları (MCP'den bağımsız): çalıştırmaları listele, `handoff` + tazelik, terim kanıtı, onaylı veri yenileme |
 | `trendpipe/mcp_server.py` | Aynı araçları MCP sunucusu olarak sunar (`trendpipe mcp`) |
+| `trendpipe/evaluation.py` | Ölçüm: denetimin mutasyon testi (`eval checks`), modelin güvenilirliği ve dersin etkisi (`eval model`) |
+| `trendpipe/lessons.py` | Ders hafızası: reddedilen yanıtların hata türleri sonraki istemlere güncel veriyle eklenir |
 | `trendpipe/prompts.py` | Model istemi: aday listesi, kanıt satırları, etiketlerin görünen adları, JSON şeması |
 | `trendpipe/llm.py` | Ollama bağlantısı, bir kez düzeltme denemesi, Markdown rapor |
 | `trendpipe/checks.py` | Model yanıtı denetimi: şema, adaylar, yüzdelerin kaydı/dönemi/yönü, tarihler, ifadeler |

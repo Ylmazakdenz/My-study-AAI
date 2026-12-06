@@ -227,3 +227,7 @@ __marimo__/
 data/runs/
 # İstek önbelleği (yerel)
 data/cache/
+# Ders hafızası (yerel öğrenme kaydı; makineye özel)
+data/lessons/
+# Ölçüm raporları yerel; repoya yalnızca seçilmiş örnek docs/ altında girer
+data/eval/

@@ -215,4 +215,7 @@ Amaç: trend modülünü yalnızca rapor üreten bir hattan, diğer ajanların a
 | Ağa çıkan araç | `refresh_trends` `confirm=false` iken yalnızca plan döndürür | İnsan onayı olmadan veri kaynağına istek atılmaz (429 riski, yeni kayıt) |
 | Tazelik | Her yanıtta `freshness` (yaş, eskime, köken live/sample) | Ajan kayıtlı örneği güncel veri sanmasın; yenileme kararını kendisi verebilsin |
 | Hata biçimi | Araçlar istisna yerine `{"ok": false, "error"}` döndürür | Çağıran ajan hatayı okuyup karar verebilir; sunucu düşmez |
+| Denetim ölçümü | Mutasyon testi: 13 hata türü + 8 zararsız değişiklik, Wilson %95 aralığı; testlerde gerileme koruması | "Çalışıyor gibi" yerine sayı. İlk ölçüm 3 gerçek açık buldu (işaret biçimi "+%", terim adı geçmeyen yıllık iddia, yönün başka kaynaktan kabulü); düzeltildi: %92,7 → %100, yanlış red %0 (docs/olcum_ve_ogrenme.md) |
+| Ders hafızası | Denetimin bulduğu hata türü ders olur; istemde genel kural + güncel veriden somut uyarı; ayardan kapatılabilir | 06.12'de model aynı hatayı düzeltme turunda da tekrarladı; hata bir sonraki çalıştırmaya taşınmalı. Dersi model değil Python üretir; eski sayı isteme girmez |
+| Model ölçümü | `eval model --lessons both`: ilk denemede kabul ve son kabul, ders açık/kapalı | Öğrenmenin etkisi iddia değil ölçüm olsun; deney sırasında ders öğrenilmez (koşullar sabit) |
 

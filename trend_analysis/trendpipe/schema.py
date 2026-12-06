@@ -106,6 +106,13 @@ class CacheCfg(_Strict):
     dir: str = "data/cache"
 
 
+class LearningCfg(_Strict):
+    """Ders hafızası (lessons.py): reddedilen yanıtların hata türleri sonraki istemlere eklenir."""
+    enabled: bool = True
+    path: str = "data/lessons/lessons.json"
+    max_lessons: int = Field(4, ge=0, le=10)
+
+
 class TermCfg(_Strict):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     label: str
@@ -118,6 +125,7 @@ class AppCfg(_Strict):
     window: WindowCfg = WindowCfg()
     analysis: AnalysisCfg = AnalysisCfg()
     cache: CacheCfg = CacheCfg()
+    learning: LearningCfg = LearningCfg()
     sources: dict[str, SourceCfg]
     terms: list[TermCfg] = Field(min_length=1)
 

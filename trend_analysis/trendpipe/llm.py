@@ -85,10 +85,11 @@ def _parse(content: str):
             return None
 
 
-def interpret(rows: list[dict], context: dict, settings: dict, max_attempts: int = 2) -> dict:
+def interpret(rows: list[dict], context: dict, settings: dict, max_attempts: int = 2, guidance: str = "") -> dict:
+    """guidance: isteğe eklenecek ek yönlendirme (ders hafızası, lessons.lessons_prompt). Boşsa istem değişmez."""
     names = {k: v["display"] for k, v in context["sources"].items()}
-    messages = [{"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_user_prompt(rows, context)}]
+    user = build_user_prompt(rows, context) + (f"\n\n{guidance}" if guidance else "")
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
     attempts = []
     total = 0.0
     for i in range(max_attempts):

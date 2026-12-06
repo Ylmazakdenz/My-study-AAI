@@ -6,6 +6,9 @@
   trendpipe interpret --run latest          # modele yorumlat
   trendpipe all                             # hepsi sırayla
   trendpipe mcp --root .                    # ajan araçlarını MCP sunucusu olarak sun (stdio)
+  trendpipe eval checks                     # denetimin hata yakalama / yanlış red oranı (ağ ve model gerekmez)
+  trendpipe eval model --lessons both       # modelin güvenilirliği; ders hafızası açık/kapalı karşılaştırması
+  trendpipe lessons list|learn|clear        # ders hafızası (öğrenme mekanizması)
 `trendpipe` komutu yerine `python -m trendpipe` da kullanılabilir.
 """
 
@@ -147,10 +150,19 @@ def cmd_interpret(args, run_dir: Path | None = None, analyzed: bool = False) -> 
     context = {"brand": manifest.get("brand", {}), "window": manifest["window"], "sources": sources,
                "flat_threshold_pct": (analysis.get("analysis_settings") or {}).get("flat_threshold_pct", 15)}
     s = llm_settings()
+    # Ders hafızası (öğrenme): önceki reddedilen yanıtların hata türleri, bu çalıştırmanın verisiyle somutlanarak
+    # isteme eklenir. Yorumdan sonra bu çalıştırmanın hataları da hafızaya yazılır.
+    from .lessons import LessonStore, lessons_prompt
+    learn = (load_config(args.config).get("learning") or {}) if Path(args.config).exists() else {}
+    store = LessonStore(learn.get("path", "data/lessons/lessons.json")) if learn.get("enabled", True) else None
+    used = store.select(learn.get("max_lessons", 4)) if store else []
+    guidance = lessons_prompt(used, rows)
+    if used:
+        print(f"Ders hafızası: {len(used)} ders isteme eklendi ({', '.join(x['kind'] for x in used)}).")
     print(f"\nModele gönderiliyor: host={s['host']} model={s['model']} ...")
     handler = attach_run_log(run_dir)
     try:
-        out = interpret(rows, context, s)
+        out = interpret(rows, context, s, guidance=guidance)
     except LLMError as exc:
         print(f"[HATA] {exc}", file=sys.stderr)
         return 2
@@ -163,7 +175,12 @@ def cmd_interpret(args, run_dir: Path | None = None, analyzed: bool = False) -> 
     # host adresi kaydedilmez (özel ağ/tünel adresi olabilir).
     from .provenance import run_environment
     # status: accepted | rejected — sonraki aşama yalnızca accepted yorumu kullanır (devir listesi madde 3).
+    learned = (store.learn([i for a in out["attempts"] for i in a["review"]["issues"]], manifest["run_id"])
+               if store else [])
+    if learned:
+        print(f"Ders hafızası güncellendi: {', '.join(learned)}")
     write_json(run_dir / "interpretation.json", {**meta, "status": out["status"], "environment": run_environment(),
+                                                 "lessons_used": [x["kind"] for x in used], "lessons_learned": learned,
                                                  "elapsed_sec": out["elapsed_sec"],
                                                  "review": out["review"], "chosen_attempt": out["chosen_attempt"],
                                                  "response": out["data"], "attempts": out["attempts"],
@@ -228,6 +245,65 @@ def cmd_mcp(args) -> int:
     return 0
 
 
+def _eval_runs(args) -> list[Path]:
+    if args.runs:
+        return [resolve_run_dir(r, args.sample_dir) for r in _csv_list(args.runs)]
+    # Varsayılan: güncel sürümle analiz edilmiş (handoff.json olan) örnekler.
+    return sorted(p.parent for p in Path(args.sample_dir).glob("*/handoff.json"))
+
+
+def cmd_eval(args) -> int:
+    from .evaluation import evaluate_checks, render_checks_md
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = Path(args.eval_dir) / f"{args.what}-{stamp}"
+    runs = _eval_runs(args)
+    if not runs:
+        print("[HATA] Ölçülecek çalıştırma yok (--runs ya da --sample-dir).", file=sys.stderr)
+        return 1
+    if args.what == "checks":
+        res = evaluate_checks(runs)
+        md = render_checks_md(res)
+    else:
+        from .evaluation import evaluate_model, render_model_md
+        res = evaluate_model(runs, repeats=args.repeats, lessons=args.lessons, settings=llm_settings(),
+                             progress=lambda msg: print(msg, file=sys.stderr))
+        md = render_model_md(res)
+    out.mkdir(parents=True, exist_ok=True)
+    write_json(out / "report.json", res)
+    (out / "report.md").write_text(md, encoding="utf-8")
+    print(md)
+    print(f"Kayıt: {out}/report.md")
+    return 0
+
+
+def cmd_lessons(args) -> int:
+    from .lessons import LessonStore
+    learn = load_config(args.config).get("learning") or {}
+    store = LessonStore(learn.get("path", "data/lessons/lessons.json"))
+    if args.action == "learn":
+        run_dir = resolve_run_dir(args.run, args.out_dir)
+        path = run_dir / "interpretation.json"
+        if not path.exists():
+            print(f"[HATA] {run_dir} içinde interpretation.json yok.", file=sys.stderr)
+            return 1
+        got = store.learn_from_interpretation(read_json(path))
+        print(f"{run_dir.name}: " + (f"öğrenilen/güncellenen dersler: {', '.join(got)}" if got else "yeni ders yok"))
+        return 0
+    if args.action == "clear":
+        if not args.yes:
+            print(f"{len(store.load()['lessons'])} ders silinecek ({store.path}). Onay için: --yes")
+            return 0
+        print(f"{store.clear()} ders silindi.")
+        return 0
+    lessons = store.select(99)
+    if not lessons:
+        print(f"Ders yok ({store.path}).")
+    for x in lessons:
+        print(f"- [{x['kind']}] {x['count']} kez, son: {x.get('last_seen', '-')}\n  kural: {x['rule']}\n"
+              f"  örnek: {x.get('last_example', '-')}")
+    return 0
+
+
 def cmd_all(args) -> int:
     run_dir = cmd_fetch(args)
     if read_json(run_dir / "manifest.json").get("status") == "failed":
@@ -280,6 +356,18 @@ def build_parser() -> argparse.ArgumentParser:
     common(sp)
     sp.add_argument("--root", help="proje kökü (trend_analysis klasörü); göreli yollar buna göre çözülür")
     sp.add_argument("--sample-dir", default="data/sample", help="örnek çalıştırmalar (canlı kayıt yoksa kullanılır)")
+    sp = sub.add_parser("lessons", help="ders hafızası: listele, kayıtlı yorumdan öğren, temizle")
+    sp.add_argument("action", choices=["list", "learn", "clear"])
+    common(sp, run=True)
+    sp.add_argument("--yes", action="store_true", help="clear için onay")
+    sp = sub.add_parser("eval", help="ölçüm: denetimin başarısı (checks) ya da modelin güvenilirliği (model)")
+    sp.add_argument("what", choices=["checks", "model"])
+    sp.add_argument("--runs", help="ölçülecek çalıştırmalar, virgülle (varsayılan: handoff.json olan örnekler)")
+    sp.add_argument("--sample-dir", default="data/sample", help="örnek çalıştırmaların klasörü")
+    sp.add_argument("--eval-dir", default="data/eval", help="ölçüm raporlarının yazılacağı klasör")
+    sp.add_argument("--repeats", type=int, default=5, help="model ölçümünde çalıştırma başına tekrar (varsayılan 5)")
+    sp.add_argument("--lessons", choices=["off", "on", "both"], default="off",
+                    help="model ölçümünde ders hafızası: kapalı, açık ya da ikisi (karşılaştırma)")
     sp = sub.add_parser("all", help="fetch + analyze + interpret")
     common(sp, fetch=True)
     sp.add_argument("--skip-llm", action="store_true", help="model adımını atla")
@@ -319,6 +407,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_doctor(args)
         if args.cmd == "mcp":
             return cmd_mcp(args)
+        if args.cmd == "eval":
+            return cmd_eval(args)
+        if args.cmd == "lessons":
+            return cmd_lessons(args)
     except (ConfigError, FileNotFoundError, ValueError) as exc:
         print(f"[HATA] {exc}", file=sys.stderr)
         return 1

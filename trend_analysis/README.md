@@ -15,10 +15,17 @@ Bu aşamada ürün eşleştirme, görsel üretimi ve yayınlama **yok**.
 
 ## Kurulum
 
-Gereksinimler: **Python 3.10+**, model adımı için **[Ollama](https://ollama.com/download)**.
+Gereksinimler: **Python 3.10+**, model adımı için **[Ollama](https://ollama.com/download)**, takım reposuna erişim
+(özel repo; `git` şifre yerine `repo` izinli bir GitHub token'ı ister).
+
+**Hangi dal?** Trend modülünün güncel hâli, pull request'ler `main`'e birleşene kadar ayrı dalda durur:
+`trend-duzeltmeler` (Hilal'in düzeltme listesi). Varsayılan `git clone` `main`'i indirir; aşağıdaki `-b` bu yüzden
+gerekli. Birleştikten sonra `-b trend-duzeltmeler` kısmı silinebilir.
+
+macOS / Linux:
 
 ```bash
-git clone https://github.com/HilalBzmyr/Algorithmic-Marketing-Agency-AI-Project.git   # özel repo: GitHub girişi ister
+git clone -b trend-duzeltmeler https://github.com/HilalBzmyr/Algorithmic-Marketing-Agency-AI-Project.git
 cd Algorithmic-Marketing-Agency-AI-Project/trend_analysis
 python3 -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
@@ -30,10 +37,46 @@ trendpipe doctor                       # kurulum kontrolü: Python, paketler, ay
 python -m pytest -q                    # testler (ağ ve model gerekmez)
 ```
 
+Windows (PowerShell) — kurulum, örnek veriyi kopyalama ve çalıştırma tek yerde:
+
+```powershell
+git clone -b trend-duzeltmeler https://github.com/HilalBzmyr/Algorithmic-Marketing-Agency-AI-Project.git
+cd Algorithmic-Marketing-Agency-AI-Project\trend_analysis
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1          # "running scripts is disabled" derse bir kez:
+                                       # Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+ollama pull llama3.1:8b
+trendpipe doctor
+python -m pytest -q
+
+# Kayıtlı örnekten (ağ gerekmez; örnek klasör bozulmasın diye kopyalanır)
+New-Item -ItemType Directory -Force data\runs | Out-Null
+Copy-Item -Recurse data\sample\20261120-212027 data\runs\
+trendpipe analyze   --out-dir data\runs --run 20261120-212027
+trendpipe interpret --out-dir data\runs --run 20261120-212027
+```
+
+Zaten klonlanmış bir repoda dala geçmek için: `git fetch origin` ve `git checkout trend-duzeltmeler`.
+
 PyCharm'da: proje açıkken *Settings → Python Interpreter* ile `.venv`'i seçin, komutları alttaki Terminal'de
 çalıştırın.
 
 ## Kullanım
+
+İki çalıştırma yolu vardır; sonuçta hangisinin kullanıldığı her zaman bellidir:
+
+| Yol | Ne yapar | Ne zaman |
+|---|---|---|
+| **Canlı** (`trendpipe all` / `fetch`) | Google Trends ve Vikipedi'den bugünkü veriyi çeker; `data/runs/<zaman>/` altına yeni kayıt | Güncel sonuç gerektiğinde. Google Trends hız sınırına (429) takılabilir; sınırlı tekrar, sonra durur |
+| **Kayıtlı** (`analyze` / `interpret` + `--run`) | Daha önce çekilmiş bir kaydı (ör. `data/sample/…`) yeniden hesaplar ve yorumlatır; ağa gitmez | Hız sınırında, ağsız ortamda, sonucu tekrar üretmek için |
+
+Canlı çalıştırmanın kaydında `manifest.json` → `created_at` (çekilme anı) ve her isteğin durumu bulunur; önbellekten
+gelen istekler `from_cache: true` ile işaretlidir. Kayıtlı çalıştırmada bu değerler değişmez, yalnızca
+`analysis.json` → `created_at` yenilenir.
+
+Canlı:
 
 ```bash
 trendpipe all                          # veri çek → hesapla → yorumlat (ilk çalıştırma ≈5-6 dk)
@@ -50,7 +93,7 @@ Aynı veri (kaynak + ayarlar + sorgu + dönem) **24 saat** içinde kaynaktan tek
 terminalde `[ÖNB]` ile, kayıtta ilk çekilme zamanıyla işaretlenir. Yalnızca eksiksiz başarılı yanıtlar saklanır;
 süresi dolan kayıtlar her çalıştırmanın başında diskten silinir.
 
-Bağlantı olmadan, repodaki gerçek örnek veriyle (örnek klasör bozulmasın diye önce `data/runs/`'a kopyalanır):
+Kayıtlı örnekten (bağlantı olmadan; örnek klasör bozulmasın diye önce `data/runs/`'a kopyalanır):
 
 ```bash
 mkdir -p data/runs && cp -r data/sample/20261120-212027 data/runs/
@@ -181,23 +224,31 @@ yanına Python'un hesabı, sonuna tüm sonuçların tablosu eklenir.
 
 ## Proje yapısı
 
-```
-trendpipe/
-├── cli.py           # komut satırı (yalnızca argüman ve ekran)
-├── pipeline.py      # adımlar: fetch_run, analyze_dir — ileride MCP aracı / LangGraph düğümü
-├── sources/         # kaynak adaptörleri: google_trends (ana), wikimedia (tr+en), gdelt (kapalı)
-├── analysis.py      # dönemsel + yıllık karşılaştırma, etiketler
-├── prompts.py       # aday listesi, kanıt satırları, JSON şeması
-├── llm.py           # Ollama bağlantısı, öz-düzeltme döngüsü, rapor
-├── checks.py        # model yanıtı denetimi — ileride Değerlendirme Ajanı'nın aracı
-├── schema.py        # ayar dosyası doğrulaması (adlar ve türler)
-├── doctor.py        # kurulum kontrolü
-├── provenance.py    # çalıştırma ortamı kaydı (git commit, Python, paketler)
-├── cache.py         # istek önbelleği (24 saat, yalnız başarılı yanıtlar)
-├── config.py · storage.py · logs.py · models.py
-config/config.yaml   # marka, dönem, kaynaklar, terimler (gizli bilgi yok)
-.env.example         # model adresi/adı (gizli bilgiler .env'de, repoya girmez)
-```
+Giriş noktası: `trendpipe` komutu (`trendpipe/cli.py` → `main`); `python -m trendpipe` ile aynı.
+
+| Dosya / klasör | Ne işe yarar |
+|---|---|
+| `trendpipe/cli.py` | Komut satırı: `fetch`, `analyze`, `interpret`, `all`, `doctor`, `clean`; çıkış kodları |
+| `trendpipe/pipeline.py` | Adımlar: veri çekme (`fetch_run`) ve analiz (`analyze_dir`); `analysis.json` ve `handoff.json` yazar |
+| `trendpipe/sources/` | Kaynak adaptörleri: `google_trends.py` (ana, Türkiye), `wikimedia.py` (Türkçe + İngilizce), `gdelt.py` (kapalı) |
+| `trendpipe/analysis.py` | Dönemsel ve yıllık karşılaştırma, etiketler, terim başına Türkiye kararı (`decisions`), çalıştırma durumları |
+| `trendpipe/handoff.py` | Ürün eşleştirmeye devir dosyası (`handoff.json`, şema `trend-handoff/1`) |
+| `trendpipe/prompts.py` | Model istemi: aday listesi, kanıt satırları, etiketlerin görünen adları, JSON şeması |
+| `trendpipe/llm.py` | Ollama bağlantısı, bir kez düzeltme denemesi, Markdown rapor |
+| `trendpipe/checks.py` | Model yanıtı denetimi: şema, adaylar, yüzdelerin kaydı/dönemi/yönü, tarihler, ifadeler |
+| `trendpipe/storage.py` | Çalıştırma klasörü, JSON/CSV okuma-yazma, eksik dosya denetimi |
+| `trendpipe/cache.py` | İstek önbelleği (24 saat, yalnızca başarılı yanıtlar) |
+| `trendpipe/schema.py`, `config.py` | Ayar dosyasının doğrulaması ve okunması, dönem hesabı |
+| `trendpipe/doctor.py`, `provenance.py`, `logs.py`, `models.py` | Kurulum kontrolü, çalıştırma ortamı kaydı, log, ortak veri tipleri |
+| `config/config.yaml` | Marka, dönemler, kaynaklar, terimler, ana kaynak ve pazar kapsamları (gizli bilgi yok) |
+| `.env.example` | Model adresi ve adı; gerçek değerler `.env`'de, repoya girmez |
+| `data/sample/` | Repoya giren gerçek örnek çalıştırmalar; `data/runs/` ve `data/cache/` girmez |
+| `tests/` | Testler; Hilal'in listesine ait olanlar `test_devir_gorevleri.py` (madde numarasıyla) |
+| `docs/` | `yontem.md` (hesap), `ciktilar.md` (dosya ve alanlar), `kaynaklar.md`, `kararlar.md` |
+
+Çıktı dosyaları (`data/runs/<zaman>/`): `manifest.json` (ne, ne zaman çekildi, durum), `raw/` (ham yanıtlar),
+`processed/timeseries.csv`, `analysis.json` / `.csv` (sonuçlar ve kararlar), `handoff.json` (ürün eşleştirme için),
+`interpretation.json` / `.md` (model yorumu ve denetim), `run.log`.
 
 ## Geliştirme
 

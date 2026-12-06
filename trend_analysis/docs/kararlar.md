@@ -163,7 +163,7 @@ v0.3.2 ile yeniden yorumda bu sorunların hiçbiri tekrarlanmadı. Kalan tek uya
 için daha fazla yıl gerekir" cümlesi kaynak karşılaştırması sanıldı (v0.3.3'te düzeltildi). Model sınırları tek
 maddede birleştirdiği için bu da artık denetleniyor.
 
-## K19 — Hilal'in trend düzeltme listesi: madde 6, 3, 1, 7, 2, 4 ve 5 (05–06.12)
+## K19 — Hilal'in trend düzeltme listesi: madde 6, 3, 1, 7, 2, 4, 5 ve 8 (05–06.12)
 
 Kaynak: Hilal'in 24.11.2026 tarihli "Trend Düzeltme ve Devir Görevleri" belgesi. Testler
 `tests/test_devir_gorevleri.py` içinde, madde numarasıyla (`test_m1_…`, `test_m3_…`, `test_m6_…`).
@@ -179,6 +179,7 @@ Kaynak: Hilal'in 24.11.2026 tarihli "Trend Düzeltme ve Devir Görevleri" belges
 | 4 | Hiç veri yokken `fetch`, denetimden geçmeyen yanıtta `interpret` başarı koduyla bitiyordu | `manifest.json` / `analysis.json` → `status` (`ready`/`degraded`/`failed`) ve `status_reasons`; `primary_source_errors`; `interpretation.json` → `accepted`/`rejected`/`skipped`. Çıkış kodları 0/3/4; `all` başarısız veriyle analiz ve yoruma geçmez; README'de politika |
 
 | 5 | Ürün eşleştirmenin hangi kayıtları, hangi sorguya dayanarak kullanacağı belli değildi | `handoff.json` (`trend-handoff/1`): pazar, karar kaynağı, gerçek sorgu, dönemler, değişimler, veri yeterliliği, `usable`, `direction`, çekinceler. Model yorumu girdi değil. Alanlar Hilal ile doğrulanacak; ayrıntı `ciktilar.md` |
+| 8 | `git clone` varsayılan dalı indiriyordu; Windows komutları dağınıktı; kök README durumu eskiydi; kök `.gitignore`'daki `data/` kuralı yeni örnek dosyaları dışarıda bırakıyordu | README: dal seçimi (`-b trend-duzeltmeler`), Windows PowerShell bölümü (kurulum + örnek kopyalama + çalıştırma), canlı ve kayıtlı yolun ayrımı, dosya görev tablosu, çıktı listesi; Colab'da `BRANCH`. Kök README (durum + modül tablosu) ve kök `.gitignore` (`data/` → `/data/`) takım reposunda ayrı commit'le güncellendi |
 
 Hesaplanan değerler değişmedi (dört örnek çalıştırma yeniden analiz edilip karşılaştırıldı). Değişen: aday listesi.
 20.11 örneğinde aday sayısı 6'dan 4'e indi (Hırka, Kot pantolon Türkiye'de yatay). Google Trends içermeyen eski

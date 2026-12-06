@@ -187,13 +187,19 @@ _UP_WORDS = re.compile(r"art|yüksel|çık|kazan", re.I)
 _PCT_FIELDS = (("pop", "pct_change", "dönemsel"), ("yoy", "yoy_pct_change", "yıllık"))
 
 
-def _signed(m: re.Match, clause: str) -> tuple[float, bool]:
+# '%' işareti olmadan ölçüm adından hemen sonra yazılan değer: "yakın dönem: -40,4", "yıllık: 33,1". Model dayanak
+# alanında bu biçimi de kullanıyor (06.12.2026 örneği); tarihler ve yıllar (2026-11-07) eşleşmez.
+_BARE = re.compile(r"(yakın dönem|dönemsel|yıllık)\s*:?\s*([-+−]?\d{1,3}(?:[.,]\d+)?)(?![\d%]|\s*%|[.,]\d|[-/]\d)",
+                   re.I)
+
+
+def _signed(raw: str, end: int, clause: str) -> tuple[float, bool]:
     """Yüzdenin değeri ve işaretin açık olup olmadığı. İşaret yazılmamışsa yakındaki yön kelimesinden çıkarılır."""
-    raw = (m.group(1) or m.group(2)).replace(",", ".").replace("−", "-")
+    raw = raw.replace(",", ".").replace("−", "-")
     v = float(raw)
     if raw[0] in "+-":
         return v, True
-    after = clause[m.end():m.end() + 25]
+    after = clause[end:end + 25]
     if _DOWN_WORDS.search(after):
         return -abs(v), True
     if _UP_WORDS.search(after):
@@ -222,14 +228,17 @@ def item_number_issues(text: str, row: dict, rows: list[dict], names: dict, tol:
     for clause in _CLAUSE.split(text or ""):
         if not clause:
             continue
-        for m in _PCT.finditer(clause):
+        found = [(m.group(1) or m.group(2), m.start(), m.end(), None) for m in _PCT.finditer(clause)]
+        found += [(m.group(2), m.start(2), m.end(2), "pop" if m.group(1).lower() != "yıllık" else "yoy")
+                  for m in _BARE.finditer(clause)]
+        for raw, start, end, forced in found:
             try:
-                val, signed = _signed(m, clause)
+                val, signed = _signed(raw, end, clause)
             except ValueError:
                 continue
-            if not signed and any(abs(abs(val) - c) <= tol for c in coverage):
+            if not forced and not signed and any(abs(abs(val) - c) <= tol for c in coverage):
                 continue  # veri kapsamı yüzdesi
-            kind = _metric_near(clause, m.start())
+            kind = forced or _metric_near(clause, start)
             cands = [kind] if kind else ["pop", "yoy"]
 
             def match(k, v=val, s=signed):
@@ -376,6 +385,14 @@ def validate_structured(data, rows: list[dict], names: dict) -> list[str]:
                           "önerilmiş.")
         issues += label_phrase_issues(item["oneri"], item["terim"], {chosen[term]}, rows, sources)
         issues += item_number_issues(item["oneri"], cand_row[term], rows, names)
+    # Söyleyemediklerimiz: serbest metindeki sayısal iddialar da (madde 2) tek aday terim geçen parçada o kayıtla
+    # eşleşmeli. Etiket ifadeleri burada denetlenmez (bu bölüm sınırları anlatır).
+    for text in (x for x in data["soyleyemediklerimiz"] if isinstance(x, str)):
+        for clause in _CLAUSE.split(text):
+            low = _lower_tr(clause or "")
+            named = [lb for lb in sorted({r["label"] for r in rows}, key=len, reverse=True) if _lower_tr(lb) in low]
+            if len(named) == 1 and _norm(named[0]) in cand_row:
+                issues += item_number_issues(clause, cand_row[_norm(named[0])], rows, names)
     # Özet: terim adı geçen her cümle parçasında etiket ifadesi o terime uymalı; tek terim geçiyorsa yüzdeler de o
     # terimin kaydıyla eşleşmeli.
     for clause in _CLAUSE.split(data["ozet"]):

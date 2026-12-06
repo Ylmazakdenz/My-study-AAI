@@ -116,12 +116,15 @@ Düşük hacim, hesaplanamadı ve veri yok durumları etiket olarak aynen geçer
    (1), destekleyen ölçüm ve dönem — `dayanak` (2), ürün seçimine katkı (3), söyleyemediklerimiz (4); ayrıca kısa özet.
 3. Yanıt denetlenir (`trendpipe/checks.py`):
    - öne çıkanlar yalnızca aday listesinden mi; ürün önerileri yalnızca seçilen terimler için mi; terim tekrarı var mı
-   - etiket ifadeleri terimin etiketine uyuyor mu ("sezon üstü" yalnızca sezon üstü artışta; "mevsimsel artış/düşüş",
-     "her yıl görülen" yalnızca mevsimsel etiketlerde; cümlede başka kaynak adı geçiyorsa o kaynağın etiketi de geçerli)
+   - mevsimsellik iddiası var mı: "sezon üstü/altı", "mevsimsel artış/düşüş", "her yıl görülen" gibi ifadeler hiçbir
+     etikette kabul edilmez (tek yıllık karşılaştırma mevsimsellik kanıtı değildir; devir listesi madde 7)
    - hesaplanan sonuçlarda olmayan yüzde ya da analiz dönemlerinde olmayan tarih var mı
    - her yüzde, yazıldığı öğenin kaydıyla (terim + kaynak), doğru ölçümle (dönemsel / yıllık) ve doğru yönle
      eşleşiyor mu; yer değiştirmiş, başka terime ait ya da işareti ters yüzdeler reddedilir (devir listesi
-     madde 2). Raporda sayı ve tarihler ayrıca Python'un kaydından "Python hesabı" satırı olarak yazılır.
+     madde 2). `%` olmadan ölçüm adının ardından yazılan değerler ("yakın dönem: -40,4") ve söyleyemediklerimiz
+     bölümündeki sayılar da aynı kuralla denetlenir. İşaretsiz ve yön kelimesi olmayan bir değer yalnızca mutlak
+     değeriyle karşılaştırılabilir. Raporda sayı ve tarihler ayrıca Python'un kaydından "Python hesabı" satırı
+     olarak yazılır.
    - hesaplanan yönle çelişen artış/düşüş iddiası var mı; "geçen yıl" ifadeleri ayrıca yıllık yönle karşılaştırılır
    - düşüş / geçen yıldan düşük etiketli terime "öne çıkar" önerisi var mı
    - verisi olan kaynak için "veri yok" ya da verisi olmayan kaynak kanıt olarak gösterilmiş mi

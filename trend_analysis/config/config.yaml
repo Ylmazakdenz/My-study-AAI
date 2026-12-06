@@ -16,7 +16,8 @@ window:
   # Kaynaklar son 1-2 günü geç/eksik yayımlayabildiği için bitiş tarihi bugünden bu kadar gün geridedir.
   end_offset_days: 2
   # Yıllık karşılaştırma: yakın dönem, geçen yılın aynı dönemiyle (52 hafta = 364 gün önce) karşılaştırılır.
-  # Giyimde ilgi mevsimle değişir; bu karşılaştırma "mevsimsel artış" ile "sezon üstü artış"ı ayırır.
+  # Giyimde ilgi mevsimle değişir; bu karşılaştırma yakın dönemdeki artışın geçen yılın aynı döneminden yüksek mi,
+  # benzer mi olduğunu gösterir. Tek yıllık karşılaştırma mevsimsellik kanıtı değildir (yontem.md).
   yoy: true
   yoy_shift_days: 364
   # "Bugün" pazarın saat dilimine göre hesaplanır; bilgisayarın saat dilimi (ör. Colab'da UTC) dönemi değiştirmez.

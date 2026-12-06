@@ -1,7 +1,7 @@
 # Örnek çalıştırmalar
 
 `--run latest` en yeni klasörü (20261206-135539) seçer; diğerlerini `--run <klasör>` ile verin. Örnekleri yeniden
-çalıştırırken önce `data/runs/`'a kopyalayın; aksi halde repodaki örnek dosyalar değişir.
+çalıştırırken önce `data/runs/`'a kopyalayın; aksi halde repodaki örnek dosyalar değişir. `run.log` repoya girmez (kök `.gitignore` → `*.log`); her isteğin durumu ve deneme sayısı `manifest.json` → `fetches` içindedir.
 
 ## 20261206-135539 (canlı çalıştırma kaydı — devir listesi madde 9)
 Yerel bilgisayarda (Mac, ev interneti) 06.12.2026'da v0.4.0 ile `trendpipe -v all` çalıştırıldı. **36/36 istek başarılı**, hiç 429 yok; veri ve analiz durumu `ready`, karar kaynağı Google Trends (Türkiye). Dönemler: önceki 10.10–06.11.2026, yakın 07.11–04.12.2026, geçen yıl 08.11–05.12.2025. Türkiye adayları: Palto (%+85,9, geçen yıla göre %+27,7), Bot / Çizme (%+24,4, %+35,6), Kazak (%+31,5, yıllık %+6,4 — geçen yılla benzer düzey), Trençkot (%−38,7); Hırka ve Kot pantolon belirgin değişim yok.

@@ -415,3 +415,20 @@ def test_m5_failed_run_handoff_is_marked_unusable(tmp_path):
     h = json.loads((run / "handoff.json").read_text(encoding="utf-8"))
     assert h["status"] == "failed" and not handoff_ok(h) and h["usable_terms"] == []
     assert all(t["decision_status"] == "primary_missing" for t in h["terms"])
+
+
+def test_m2_numbers_without_percent_sign_are_bound_too():
+    """06.12.2026 örneğinde model dayanağı '%' olmadan yazdı ("yakın dönem: -40,4, yıllık: -1,4"). Bu biçimde de
+    yer değiştirme ve ters işaret reddedilir; tarihler sayı sanılmaz."""
+    nd = "Yakın dönemde azaldı; geçen yılın aynı dönemiyle benzer düzeyde."
+    kw = {"term": "Trençkot", "oneri": "Öne çıkarmak için erken.", "neden": nd}
+    ok = _with_dayanak("Google Trends, yakın dönem: -40,4, yıllık: -1,4 (2026-10-22 → 2026-11-18)", **kw)
+    assert review(ok, ROWS, NAMES, W)["ok"], _iss(ok)
+    assert "yer değiştirmiş" in _iss(_with_dayanak("Google Trends, yakın dönem: -1,4, yıllık: -40,4", **kw))
+    assert "yönü yanlış" in _iss(_with_dayanak("Google Trends, yakın dönem: +40,4, yıllık: -1,4", **kw))
+
+
+def test_m2_numbers_in_limitations_are_bound_too():
+    bad = {**_with_dayanak("Google Trends; dönemsel %72,1."),
+           "soyleyemediklerimiz": ["Palto'nun yıllık %72,1 artışı tek yıla dayanır."]}
+    assert "yer değiştirmiş" in _iss(bad)

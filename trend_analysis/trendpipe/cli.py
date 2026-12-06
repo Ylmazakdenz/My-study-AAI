@@ -117,7 +117,8 @@ def cmd_analyze(args, run_dir: Path | None = None) -> Path:
         a = read_json(run_dir / "manifest.json").get("analysis_settings", {})
     else:
         a = load_config(args.config)["analysis"]
-    rows = analyze_dir(run_dir, a)
+    from .pipeline import term_audiences
+    rows = analyze_dir(run_dir, a, term_audiences(load_config(args.config)))
     an = read_json(run_dir / "analysis.json")
     print(f"Analiz: {run_dir}/analysis.csv  (durum: {an.get('status')})\n")
     print(f"  {'kaynak':13} {'terim':16} {'dönemsel':>9} {'yıllık':>9}  etiket")

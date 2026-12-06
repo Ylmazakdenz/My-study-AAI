@@ -1,6 +1,6 @@
 {
   "run_id": "20261206-135539",
-  "created_at": "2026-12-06T10:59:19+00:00",
+  "created_at": "2026-12-06T12:03:31+00:00",
   "status": "ready",
   "status_reasons": [],
   "primary_source": "google_trends",
@@ -252,7 +252,8 @@
       "trend_label": "mevsimsel_dusus",
       "market_scope": "TR",
       "decision_role": "primary",
-      "rank_in_source": 6
+      "rank_in_source": 6,
+      "audience": null
     },
     {
       "source": "google_trends",
@@ -300,7 +301,8 @@
       "trend_label": "sezon_ustu_artis",
       "market_scope": "TR",
       "decision_role": "primary",
-      "rank_in_source": 1
+      "rank_in_source": 1,
+      "audience": null
     },
     {
       "source": "google_trends",
@@ -348,7 +350,8 @@
       "trend_label": "degisim_yok",
       "market_scope": "TR",
       "decision_role": "primary",
-      "rank_in_source": 5
+      "rank_in_source": 5,
+      "audience": null
     },
     {
       "source": "google_trends",
@@ -396,7 +399,8 @@
       "trend_label": "mevsimsel_artis",
       "market_scope": "TR",
       "decision_role": "primary",
-      "rank_in_source": 2
+      "rank_in_source": 2,
+      "audience": null
     },
     {
       "source": "google_trends",
@@ -444,7 +448,8 @@
       "trend_label": "degisim_yok",
       "market_scope": "TR",
       "decision_role": "primary",
-      "rank_in_source": 4
+      "rank_in_source": 4,
+      "audience": null
     },
     {
       "source": "google_trends",
@@ -492,7 +497,8 @@
       "trend_label": "sezon_ustu_artis",
       "market_scope": "TR",
       "decision_role": "primary",
-      "rank_in_source": 3
+      "rank_in_source": 3,
+      "audience": "Kadın"
     },
     {
       "source": "wikimedia",
@@ -545,7 +551,8 @@
       "trend_label": "dusuk_hacim",
       "market_scope": "tr-dil",
       "decision_role": "context",
-      "rank_in_source": 5
+      "rank_in_source": 5,
+      "audience": null
     },
     {
       "source": "wikimedia",
@@ -598,7 +605,8 @@
       "trend_label": "dusuk_hacim",
       "market_scope": "tr-dil",
       "decision_role": "context",
-      "rank_in_source": 6
+      "rank_in_source": 6,
+      "audience": null
     },
     {
       "source": "wikimedia",
@@ -650,7 +658,8 @@
       "trend_label": "dusuk_hacim",
       "market_scope": "tr-dil",
       "decision_role": "context",
-      "rank_in_source": 3
+      "rank_in_source": 3,
+      "audience": null
     },
     {
       "source": "wikimedia",
@@ -703,7 +712,8 @@
       "trend_label": "dusuk_hacim",
       "market_scope": "tr-dil",
       "decision_role": "context",
-      "rank_in_source": 1
+      "rank_in_source": 1,
+      "audience": null
     },
     {
       "source": "wikimedia",
@@ -755,7 +765,8 @@
       "trend_label": "dusuk_hacim",
       "market_scope": "tr-dil",
       "decision_role": "context",
-      "rank_in_source": 4
+      "rank_in_source": 4,
+      "audience": null
     },
     {
       "source": "wikimedia",
@@ -807,7 +818,8 @@
       "trend_label": "dusuk_hacim",
       "market_scope": "tr-dil",
       "decision_role": "context",
-      "rank_in_source": 2
+      "rank_in_source": 2,
+      "audience": "Kadın"
     },
     {
       "source": "wikimedia_en",
@@ -858,7 +870,8 @@
       "trend_label": "yillik_dusus",
       "market_scope": "global",
       "decision_role": "context",
-      "rank_in_source": 5
+      "rank_in_source": 5,
+      "audience": null
     },
     {
       "source": "wikimedia_en",
@@ -909,7 +922,8 @@
       "trend_label": "mevsimsel_artis_gecen_yildan_zayif",
       "market_scope": "global",
       "decision_role": "context",
-      "rank_in_source": 3
+      "rank_in_source": 3,
+      "audience": null
     },
     {
       "source": "wikimedia_en",
@@ -960,7 +974,8 @@
       "trend_label": "sezon_ustu_artis",
       "market_scope": "global",
       "decision_role": "context",
-      "rank_in_source": 1
+      "rank_in_source": 1,
+      "audience": null
     },
     {
       "source": "wikimedia_en",
@@ -1011,7 +1026,8 @@
       "trend_label": "mevsimsel_artis_gecen_yildan_zayif",
       "market_scope": "global",
       "decision_role": "context",
-      "rank_in_source": 2
+      "rank_in_source": 2,
+      "audience": null
     },
     {
       "source": "wikimedia_en",
@@ -1062,7 +1078,8 @@
       "trend_label": "yillik_dusus",
       "market_scope": "global",
       "decision_role": "context",
-      "rank_in_source": 6
+      "rank_in_source": 6,
+      "audience": null
     },
     {
       "source": "wikimedia_en",
@@ -1113,7 +1130,8 @@
       "trend_label": "yillik_dusus",
       "market_scope": "global",
       "decision_role": "context",
-      "rank_in_source": 4
+      "rank_in_source": 4,
+      "audience": "Kadın"
     }
   ]
 }

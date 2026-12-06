@@ -90,7 +90,7 @@ def parse_terms(cfg: dict, only_ids: list[str] | None = None, extra: list[str] |
             raise ConfigError(f"Tekrarlanan terim id: {t['id']}")
         seen.add(t["id"])
         terms.append(Term(id=t["id"], label=t["label"], category=t.get("category", ""),
-                          queries=dict(t.get("queries") or {})))
+                          queries=dict(t.get("queries") or {}), audience=t.get("audience") or None))
     if only_ids:
         wanted = set(only_ids)
         unknown = wanted - seen

@@ -22,6 +22,7 @@ class Term:
     label: str
     category: str = ""
     queries: dict[str, str] = field(default_factory=dict)
+    audience: str | None = None
 
 
 @dataclass

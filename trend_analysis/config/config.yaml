@@ -184,6 +184,9 @@ terms:
   - id: bot
     label: "Bot / Çizme"
     category: "ayakkabı"
+    # Sorgu kitleyi belirtiyor ("kadın bot"); ürün eşleştirme bu terimde yalnızca bu kitleyi kullanır (karar 6).
+    # Diğer terimlerde audience yok: sorgu cinsiyet ayırmaz, kampanyanın varsayılan kitlesi kullanılır.
+    audience: "Kadın"
     queries:
       wikimedia: "Çizme"
       wikimedia_en: "Boot"

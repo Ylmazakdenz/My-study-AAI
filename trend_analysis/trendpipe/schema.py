@@ -116,6 +116,9 @@ class LearningCfg(_Strict):
 class TermCfg(_Strict):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     label: str
+    # Sorgunun hedef kitlesi (ör. "kadın bot" → "Kadın"). Boşsa sorgu kitle belirtmez; ürün eşleştirme kampanyanın
+    # varsayılan kitlesini kullanır (karar 6).
+    audience: str | None = None
     category: str = ""
     queries: dict[str, str] = {}
 

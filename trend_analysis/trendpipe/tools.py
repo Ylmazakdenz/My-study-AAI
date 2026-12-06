@@ -99,8 +99,9 @@ def _load_handoff(ctx: ToolContext, run_dir: Path, origin: str) -> dict:
         if origin == SAMPLE:
             raise FileNotFoundError(f"{run_dir.name}: örnekte handoff.json yok (eski örnek).")
         from .config import load_config
-        from .pipeline import analyze_dir
-        analyze_dir(run_dir, load_config(ctx.config)["analysis"])
+        from .pipeline import analyze_dir, term_audiences
+        cfg = load_config(ctx.config)
+        analyze_dir(run_dir, cfg["analysis"], term_audiences(cfg))
     return read_json(path)
 
 
@@ -198,7 +199,8 @@ def refresh_trends(ctx: ToolContext, confirm: bool = False, terms: list[str] | N
               "from_cache": sum(bool(f.get("from_cache")) for f in manifest["fetches"])}
     if manifest.get("status") == "failed":
         return {**result, "note": "Veri çekme başarısız; analiz yapılmadı. Son kayıtlı çalıştırma kullanılabilir."}
-    analyze_dir(run_dir, cfg["analysis"])
+    from .pipeline import term_audiences
+    analyze_dir(run_dir, cfg["analysis"], term_audiences(cfg))
     h = read_json(run_dir / "handoff.json")
     return {**result, "analysis_status": h.get("status"), "usable_terms": h.get("usable_terms"),
             "summary": _summary(h)}

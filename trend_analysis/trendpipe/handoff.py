@@ -22,7 +22,7 @@ def _num(v):
     return None if v is None else round(float(v), 2)
 
 
-def _term(dec: dict, row: dict | None, names: dict) -> dict:
+def _term(dec: dict, row: dict | None, names: dict, audience: str | None = None) -> dict:
     caveats = list(dec.get("reasons") or [])
     if dec.get("query") and dec["query"].lower() != dec["label"].lower():
         caveats.append(f"Kanıt yalnızca '{dec['query']}' sorgusuna dayanır; bütün {dec['label']} çeşitlerine "
@@ -43,6 +43,8 @@ def _term(dec: dict, row: dict | None, names: dict) -> dict:
         "decision_status": dec["decision_status"],
         "usable": bool(dec["usable"]),
         "weakened": bool(dec["weakened"]),
+        # Sorgunun hedef kitlesi (ör. "kadın bot" → "Kadın"); null: sorgu kitle belirtmez (karar 6).
+        "audience": audience,
         "trend_label": dec.get("trend_label"),
         "trend_label_text": TREND_TR.get(dec.get("trend_label")) if dec.get("trend_label") else None,
         # Yön: up = ilgi artıyor, down = azalıyor, flat = belirgin değişim yok / son dönemde sabit; None = karar yok.
@@ -71,7 +73,9 @@ def build_handoff(manifest: dict, analysis: dict, names: dict | None = None) -> 
     primary = analysis.get("primary_source")
     rows = {(r["source"], r["term_id"]): r for r in analysis.get("rows", [])}
     w = manifest.get("window") or {}
-    terms = [_term(d, rows.get((d.get("decision_source"), d["term_id"])), names) for d in analysis.get("decisions", [])]
+    aud = {r["term_id"]: r.get("audience") for r in analysis.get("rows", []) if r.get("audience")}
+    terms = [_term(d, rows.get((d.get("decision_source"), d["term_id"])), names, aud.get(d["term_id"]))
+             for d in analysis.get("decisions", [])]
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": manifest.get("run_id"),

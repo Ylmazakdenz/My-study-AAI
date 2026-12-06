@@ -87,7 +87,8 @@ def fetch_run(cfg: dict, terms: list[Term], window: Window, sources: list[Source
                     log.info("%s/%s/%s: %s (%d nokta, %d deneme) %s", src.name, t.id, series, res.status,
                              len(res.points), res.attempts, res.error or "")
                     raw_file = save_raw(run_dir, res)
-                    records.append({**res.meta(), "label": t.label, "category": t.category, "raw_file": raw_file})
+                    records.append({**res.meta(), "label": t.label, "category": t.category, "audience": t.audience,
+                                    "raw_file": raw_file})
                     if res.status == FetchStatus.OK:
                         results.append(res)
                     if on_result:
@@ -115,13 +116,25 @@ def fetch_run(cfg: dict, terms: list[Term], window: Window, sources: list[Source
         detach_run_log(handler)
 
 
-def analyze_dir(run_dir: Path, analysis_cfg: dict) -> list[dict]:
-    """Kayıtlı çalıştırmayı analiz eder, analysis.json/csv yazar ve satırları döndürür (ağ gerekmez)."""
+def term_audiences(cfg: dict) -> dict[str, str | None]:
+    """Ayar dosyasındaki terimlerin hedef kitlesi (term_id → audience)."""
+    return {t["id"]: t.get("audience") for t in cfg.get("terms") or [] if "id" in t}
+
+
+def analyze_dir(run_dir: Path, analysis_cfg: dict, audiences: dict[str, str | None] | None = None) -> list[dict]:
+    """Kayıtlı çalıştırmayı analiz eder, analysis.json/csv yazar ve satırları döndürür (ağ gerekmez).
+
+    audiences: terimlerin hedef kitlesi (güncel ayar). Çalıştırma kaydında (manifest) kitle yazılıysa o kullanılır;
+    eski kayıtlarda güncel ayardan alınır.
+    """
     from .analysis import ANALYSIS_FIELDS, analysis_status, fetch_status, flatten_for_csv, term_decisions
     from .storage import write_csv
     manifest = read_json(run_dir / "manifest.json")
     rows = analyze_run(manifest, read_timeseries(run_dir), {"analysis": analysis_cfg},
                        Window.from_dict(manifest["window"]))
+    recorded = {f["term_id"]: f["audience"] for f in manifest.get("fetches", []) if "audience" in f}
+    for r in rows:
+        r["audience"] = recorded.get(r["term_id"]) if r["term_id"] in recorded else (audiences or {}).get(r["term_id"])
     decisions = term_decisions(rows)
     fstat, _ = fetch_status(manifest, analysis_cfg.get("primary_source"))
     status, reasons = analysis_status(decisions, fstat)

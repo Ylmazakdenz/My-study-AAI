@@ -93,6 +93,7 @@ Alanlar Hilal ile birlikte doğrulanacak (devir listesi madde 5).
 |---|---|---|
 | `term_id`, `label` | metin | Eşleştirme anahtarı ve görünen ad |
 | `query` | metin / null | **Gerçek sorgu** (Palto → `kaşe kaban`, Bot / Çizme → `kadın bot`). Kanıt yalnızca bu sorguya dayanır |
+| `audience` | metin / null | Sorgunun hedef kitlesi (Bot / Çizme → `Kadın`). null: sorgu kitle belirtmez; ürün eşleştirme kampanyanın varsayılan kitlesini kullanır (karar 6). Çalıştırma kaydında yazılıysa o, değilse güncel ayar |
 | `source`, `source_name`, `market` | metin / null | Kararı veren kaynak ve pazarı |
 | `decision_status` | metin | `signal`, `no_change`, `primary_insufficient`, `primary_missing` |
 | `usable` | bool | Ürün kararında kullanılabilir mi (`signal`) |

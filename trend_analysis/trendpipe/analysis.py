@@ -33,7 +33,7 @@ ANALYSIS_FIELDS = [
     "ly_start", "ly_end", "yoy_result", "yoy_granularity", "yoy_ly_points", "yoy_recent_points",
     "yoy_ly_mean", "yoy_recent_mean", "yoy_pct_change", "yoy_direction", "yoy_t_stat", "yoy_low_volume",
     "yoy_signal",
-    "trend_label", "market_scope", "decision_role", "rank_in_source", "notes",
+    "trend_label", "market_scope", "decision_role", "rank_in_source", "notes", "audience",
 ]
 
 

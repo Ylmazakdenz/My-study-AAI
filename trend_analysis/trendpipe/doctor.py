@@ -41,6 +41,13 @@ def _packages() -> list[Check]:
         except Exception as exc:  # ImportError ya da paketin kendi içindeki hata
             out.append(Check(FAIL, f"paket {dist}", f"yüklenemedi ({type(exc).__name__}) — "
                                                       "pip install -r requirements.txt"))
+    # İsteğe bağlı: MCP sunucusu (trendpipe mcp). Yoksa uyarı; hattın geri kalanı çalışır.
+    try:
+        __import__("mcp")
+        out.append(Check(OK, "paket mcp (isteğe bağlı)", metadata.version("mcp")))
+    except Exception:
+        out.append(Check(WARN, "paket mcp (isteğe bağlı)", "yok — yalnızca 'trendpipe mcp' için: "
+                                                         "pip install -e '.[mcp]'"))
     return out
 
 

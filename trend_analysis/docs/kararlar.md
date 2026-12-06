@@ -203,3 +203,16 @@ geliniyordu; artık çalıştırmadan önce açık bir hata mesajıyla reddedili
   (`.github/workflows/trend_analysis.yml`) ve yalnızca bu klasör değişince çalışır; repo adresleri (README, Colab
   notebook'u, Vikipedi istemci kimliği) takım reposuna çevrildi. Takım reposuna `main`'e doğrudan değil, pull request
   ile eklendi.
+
+## K20 — Ajan araçları, ölçüm ve öğrenme (06.12)
+
+Amaç: trend modülünü yalnızca rapor üreten bir hattan, diğer ajanların araç olarak çağırabildiği, kendi başarısını
+ölçen ve hatalarından öğrenen bir ajana dönüştürmek. Ürün eşleştirme klasörüne dokunulmadı.
+
+| Konu | Karar | Gerekçe |
+|---|---|---|
+| MCP sunucusu | Araç işlevleri `tools.py`'de (MCP'den bağımsız), `mcp_server.py` bunları sunar; ayrı süreç, stdio | Aynı işlevler LangGraph düğümünden de çağrılabilir; ürün eşleştirmenin sunucusuyla kod paylaşmadan birleşir. SDK 1.x ve 2.x desteklenir (2.x'te FastMCP → MCPServer) |
+| Ağa çıkan araç | `refresh_trends` `confirm=false` iken yalnızca plan döndürür | İnsan onayı olmadan veri kaynağına istek atılmaz (429 riski, yeni kayıt) |
+| Tazelik | Her yanıtta `freshness` (yaş, eskime, köken live/sample) | Ajan kayıtlı örneği güncel veri sanmasın; yenileme kararını kendisi verebilsin |
+| Hata biçimi | Araçlar istisna yerine `{"ok": false, "error"}` döndürür | Çağıran ajan hatayı okuyup karar verebilir; sunucu düşmez |
+

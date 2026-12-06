@@ -22,7 +22,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+# MCP sunucusu (trendpipe mcp). 1.10+ (FastMCP) ve 2.x (MCPServer) desteklenir.
+mcp = ["mcp>=1.10,<3"]
+dev = ["pytest>=8", "ruff>=0.6", "mcp>=1.10,<3"]
 
 [project.scripts]
 trendpipe = "trendpipe.cli:main"

@@ -5,6 +5,7 @@
   trendpipe analyze --run latest            # değişimi hesapla (ağ gerekmez)
   trendpipe interpret --run latest          # modele yorumlat
   trendpipe all                             # hepsi sırayla
+  trendpipe mcp --root .                    # ajan araçlarını MCP sunucusu olarak sun (stdio)
 `trendpipe` komutu yerine `python -m trendpipe` da kullanılabilir.
 """
 
@@ -211,6 +212,22 @@ def cmd_clean(args) -> int:
     return 0
 
 
+def cmd_mcp(args) -> int:
+    """MCP sunucusunu stdio üzerinden başlatır. stdout MCP iletişimine ayrılmıştır; buraya hiçbir şey yazılmaz."""
+    import os
+    try:
+        from .mcp_server import serve
+    except ImportError:
+        print("[HATA] MCP paketi kurulu değil: pip install -e '.[mcp]'", file=sys.stderr)
+        return 1
+    from .tools import ToolContext
+    if args.root:
+        os.chdir(args.root)      # istemci sunucuyu başka bir klasörden başlatabilir; göreli yollar köke göre
+        load_env()
+    serve(ToolContext(config=args.config, runs_dir=args.out_dir, sample_dir=args.sample_dir))
+    return 0
+
+
 def cmd_all(args) -> int:
     run_dir = cmd_fetch(args)
     if read_json(run_dir / "manifest.json").get("status") == "failed":
@@ -259,6 +276,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--keep", type=int, default=10, help="saklanacak en yeni çalıştırma sayısı (varsayılan 10)")
     sp.add_argument("--cache", action="store_true", help="önbelleği tamamen temizle (yoksa yalnız süresi dolanlar)")
     sp.add_argument("--yes", action="store_true", help="planı onayla ve sil")
+    sp = sub.add_parser("mcp", help="ajan araçlarını MCP sunucusu olarak sun (stdio)")
+    common(sp)
+    sp.add_argument("--root", help="proje kökü (trend_analysis klasörü); göreli yollar buna göre çözülür")
+    sp.add_argument("--sample-dir", default="data/sample", help="örnek çalıştırmalar (canlı kayıt yoksa kullanılır)")
     sp = sub.add_parser("all", help="fetch + analyze + interpret")
     common(sp, fetch=True)
     sp.add_argument("--skip-llm", action="store_true", help="model adımını atla")
@@ -296,6 +317,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_clean(args)
         if args.cmd == "doctor":
             return cmd_doctor(args)
+        if args.cmd == "mcp":
+            return cmd_mcp(args)
     except (ConfigError, FileNotFoundError, ValueError) as exc:
         print(f"[HATA] {exc}", file=sys.stderr)
         return 1
